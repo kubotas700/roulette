@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>複数ルーレット</title>
+  <!-- ホーム画面にアプリとしてインストールするための設定 -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="複数ルーレット" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1a8cff;
+      --primary-hover: #0077ed;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      height: 100vh;
+      height: 100dvh;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    @media (min-width: 520px) {
+      body {
+        padding: 16px;
+        align-items: center;
+      }
+      .app-shell {
+        height: min(760px, 92vh);
+        border-radius: 24px;
+        border: 1px solid var(--border);
+      }
+    }
+
+    /* Header */
+    .header {
+      height: 56px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .icon-btn:hover {
+      background: #f1f5f9;
+    }
+
+    .icon-btn.muted {
+      color: #94a3b8;
+    }
+
+    #btn-editor-settings,
+    #btn-roulette-settings {
+      color: #475569;
+    }
+
+    #btn-editor-settings.armed,
+    #btn-roulette-settings.armed {
+      color: #020617;
+    }
+
+    #btn-editor-settings.armed svg,
+    #btn-roulette-settings.armed svg {
+      stroke-width: 2.4;
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    .scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+    }
+
+    /* Pill Buttons */
+    .btn {
+      border: none;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s, background 0.15s, opacity 0.15s;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: #cbd5e1;
+    }
+
+    /* Editor View */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100% - 96px);
+    }
+
+    .header-actions .btn {
+      padding: 7px 11px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .color-palette-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      padding: 6px 0;
+    }
+
+    .palette-swatch-btn {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      border: 2px solid rgba(0, 0, 0, 0.08);
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.15s, border-color 0.15s;
+      position: relative;
+    }
+
+    .palette-swatch-btn:active {
+      transform: scale(0.94);
+    }
+
+    .palette-swatch-btn.selected {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 3px rgba(26, 140, 255, 0.3);
+    }
+
+
+
+    .table-header {
+      display: grid;
+      grid-template-columns: 28px 34px 1fr 58px 28px;
+      gap: 6px;
+      padding: 10px 20px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      align-items: center;
+      text-align: center;
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 16px;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 28px 34px 1fr 58px 28px;
+      gap: 6px;
+      align-items: center;
+      padding: 4px 6px;
+      border-radius: 10px;
+      background: var(--surface);
+      transition: background 0.15s;
+    }
+
+    .item-row:hover {
+      background: var(--surface-muted);
+    }
+
+    .move-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+
+    .move-btn {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 1px 4px;
+      font-size: 10px;
+      line-height: 1;
+      border-radius: 4px;
+    }
+
+    .move-btn:hover:not(:disabled) {
+      color: var(--text);
+      background: #e2e8f0;
+    }
+
+    .move-btn:disabled {
+      opacity: 0.25;
+      cursor: default;
+    }
+
+    .color-swatch-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      margin: 0 auto;
+    }
+
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(0,0,0,0.12);
+      cursor: pointer;
+      display: block;
+    }
+
+    .text-input {
+      width: 100%;
+      height: 38px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0 10px;
+      font-size: 14px;
+      color: var(--text);
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .text-input:focus {
+      border-color: var(--primary);
+    }
+
+    .ratio-input {
+      width: 100%;
+      height: 38px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0 4px;
+      font-size: 14px;
+      text-align: center;
+      color: var(--text);
+      background: #ffffff;
+      outline: none;
+    }
+
+    .ratio-input:focus {
+      border-color: var(--primary);
+    }
+
+    .del-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .del-btn:hover {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .editor-footer {
+      padding: 12px 20px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      justify-content: center;
+    }
+
+    .editor-footer .btn-primary {
+      width: 220px;
+      height: 46px;
+      font-size: 16px;
+      box-shadow: 0 4px 12px rgba(26, 140, 255, 0.25);
+    }
+
+    /* Roulette View */
+    .roulette-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 12px 20px;
+      gap: 18px;
+      overflow-y: auto;
+    }
+
+    /* 上下の auto 余白で中央に寄せる（はみ出すときは上から並ぶ）。
+       数が奇数のときは、最後の段のルーレットを真ん中に置く */
+    .wheel-grid {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px 12px;
+      width: calc(var(--cols, 1) * var(--wheel-size, 300px) + (var(--cols, 1) - 1) * 12px);
+      max-width: 100%;
+    }
+
+    #btn-spin {
+      margin-bottom: auto;
+      flex-shrink: 0;
+    }
+
+    .wheel-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: var(--wheel-size, 300px);
+    }
+
+    .wheel-container {
+      position: relative;
+      width: var(--wheel-size, 300px);
+      height: var(--wheel-size, 300px);
+    }
+
+    /* 針の大きさはルーレットの大きさに合わせる（元の 320px で 32×46px） */
+    .wheel-pointer {
+      position: absolute;
+      top: -5.6%;
+      left: 50%;
+      width: 10%;
+      height: auto;
+      aspect-ratio: 32 / 46;
+      transform: translateX(-50%);
+      z-index: 5;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+      pointer-events: none;
+    }
+
+    .wheel-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    /* ルーレットの番号（止まる順） */
+    .wheel-number {
+      position: absolute;
+      top: 0;
+      left: 0;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 6;
+    }
+
+    .spin-btn {
+      min-width: 148px;
+      height: 46px;
+      font-size: 16px;
+      box-shadow: 0 4px 12px rgba(26, 140, 255, 0.28);
+    }
+
+    .cell-result {
+      width: 100%;
+      min-height: var(--res-h, 76px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+
+    .cell-result.pop {
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    .wheel-grid.multi .cell-result {
+      gap: 1px;
+    }
+
+    .wheel-grid.multi .result-prob {
+      font-size: 12px;
+    }
+
+    /* 結果は必ず1行。長い名前は文字を小さくして収める（fitResultLabel） */
+    .result-label {
+      font-weight: 700;
+      color: var(--text);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 名前が空の項目が当たったときに出す色の丸 */
+    .result-swatch {
+      display: inline-block;
+      width: 1.4em;
+      height: 1.4em;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      vertical-align: middle;
+    }
+
+    .result-label.size-small { font-size: 18px; }
+    .result-label.size-medium { font-size: 24px; }
+    .result-label.size-large { font-size: 32px; }
+
+    .result-prob {
+      font-size: 15px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Settings View */
+    .settings-group-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 16px 4px 8px;
+    }
+
+    .settings-group-title:first-child {
+      margin-top: 4px;
+    }
+
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      gap: 12px;
+      background: var(--surface);
+      transition: background 0.15s;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .setting-row:hover {
+      background: var(--surface-muted);
+    }
+
+    .setting-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .setting-icon {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .setting-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .setting-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .setting-select {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 13px;
+      color: var(--text);
+      background: #f8fafc;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #cbd5e1;
+      transition: 0.2s;
+      border-radius: 999px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 80vh;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .history-row:last-child {
+      border-bottom: none;
+    }
+
+    .stealth-option {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .stealth-option:hover {
+      background: var(--surface-muted);
+    }
+
+    .stealth-option.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+      color: var(--primary);
+    }
+
+    .stealth-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    .stealth-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mode-segment {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 3px;
+      border-radius: 10px;
+      gap: 3px;
+    }
+
+    .mode-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .mode-seg-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    .mode-seg-btn.active.avoid {
+      color: var(--danger);
+    }
+
+    .stealth-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 2px 2px;
+      cursor: pointer;
+    }
+
+    .stealth-option.selected.avoid {
+      border-color: var(--danger);
+      background: #fef2f2;
+      color: var(--danger);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== VIEW 1: EDITOR ==================== -->
+    <section id="view-editor" class="view active">
+      <header class="header" style="position: relative;">
+        <div class="header-left"></div>
+        <div class="header-actions">
+          <button id="btn-add-item" class="btn btn-primary">追加</button>
+          <button id="btn-bulk-duplicate" class="btn btn-secondary">一括複製</button>
+          <button id="btn-clear-all" class="btn btn-danger">全て削除</button>
+        </div>
+        <div class="header-right">
+          <button id="btn-editor-settings" class="icon-btn" aria-label="設定">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="table-header">
+        <span></span>
+        <span>色</span>
+        <span>項目名</span>
+        <span>比率</span>
+        <span></span>
+      </div>
+
+      <div class="scroll-body" style="padding-top: 2px;">
+        <div id="item-list" class="item-list"></div>
+      </div>
+
+      <div class="editor-footer">
+        <button id="btn-create-wheel" class="btn btn-primary">作成</button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: ROULETTE ==================== -->
+    <section id="view-roulette" class="view">
+      <header class="header">
+        <div class="header-left">
+          <button id="btn-back-editor" class="icon-btn" aria-label="戻る">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+        </div>
+        <div class="header-right">
+          <button id="btn-toggle-mute" class="icon-btn" aria-label="音量切り替え" title="音量のオン/オフ"></button>
+          <button id="btn-cycle-palette" class="icon-btn" aria-label="配色テーマ切り替え" title="配色テーマを一括変更">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          </button>
+          <button id="btn-open-history" class="icon-btn" aria-label="抽選履歴" title="抽選履歴">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          </button>
+          <button id="btn-roulette-settings" class="icon-btn" aria-label="設定">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="roulette-stage">
+        <div id="wheel-grid" class="wheel-grid"></div>
+
+        <button id="btn-spin" class="btn btn-primary spin-btn">スタート</button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: SETTINGS ==================== -->
+    <section id="view-settings" class="view">
+      <header class="header">
+        <div class="header-left">
+          <button id="btn-back-from-settings" class="icon-btn" aria-label="戻る">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+        </div>
+        <h1 class="header-title">設定</h1>
+        <div class="header-right" style="width: 38px;"></div>
+      </header>
+
+      <div class="scroll-body">
+        <div class="settings-group-title">ルーレットの設定</div>
+        <div class="settings-card">
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="3.5"/><rect x="14" y="3" width="7" height="7" rx="3.5"/><rect x="3" y="14" width="7" height="7" rx="3.5"/><rect x="14" y="14" width="7" height="7" rx="3.5"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">ルーレットの数</span>
+              </div>
+            </div>
+            <select id="set-wheel-count" class="setting-select">
+              <option value="1">1個</option>
+              <option value="2">2個</option>
+              <option value="3">3個</option>
+              <option value="4">4個</option>
+              <option value="5">5個</option>
+              <option value="6">6個</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">抽選演出の長さ</span>
+                <span class="setting-val">1個ずつ、この間隔で止まります</span>
+              </div>
+            </div>
+            <select id="set-duration" class="setting-select">
+              <option value="3">3秒：短い</option>
+              <option value="6">6秒：ふつう</option>
+              <option value="10">10秒：長い</option>
+              <option value="15">15秒：すごく長い</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">抽選音</span>
+              </div>
+            </div>
+            <select id="set-spin-sound" class="setting-select">
+              <option value="drum">ドラムロール</option>
+              <option value="tick">チクタク</option>
+              <option value="none">なし</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">決定音</span>
+              </div>
+            </div>
+            <select id="set-win-sound" class="setting-select">
+              <option value="cymbal">シンバル</option>
+              <option value="fanfare">ファンファーレ</option>
+              <option value="chime">チャイム</option>
+              <option value="none">なし</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">項目名の文字サイズ</span>
+              </div>
+            </div>
+            <select id="set-text-size" class="setting-select">
+              <option value="small">小</option>
+              <option value="medium">ふつう</option>
+              <option value="large">大</option>
+            </select>
+          </div>
+
+          <label class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">項目名を水平に表示</span>
+              </div>
+            </div>
+            <span class="switch">
+              <input id="set-horizontal" type="checkbox" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <div class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name">結果の文字サイズ</span>
+              </div>
+            </div>
+            <select id="set-result-size" class="setting-select">
+              <option value="small">小</option>
+              <option value="medium">ふつう</option>
+              <option value="large">大</option>
+            </select>
+          </div>
+
+          <div id="btn-reset-settings" class="setting-row">
+            <div class="setting-left">
+              <span class="setting-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+              <div class="setting-text">
+                <span class="setting-name" style="color: var(--danger);">設定を初期状態にリセット</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- History Modal -->
+  <div id="modal-history" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">抽選履歴</h2>
+        <button class="icon-btn" data-close-modal="modal-history">✕</button>
+      </div>
+      <div id="history-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-clear-history" class="btn btn-danger" style="font-size:12px; padding:7px 12px;">履歴をクリア</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Selector Modal (Long press settings icon) -->
+  <div id="modal-stealth" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">抽選設定</h2>
+        <button class="icon-btn" data-close-modal="modal-stealth">✕</button>
+      </div>
+      <div class="stealth-controls">
+        <div class="mode-segment" role="group" aria-label="抽選モード">
+          <button id="btn-mode-hit" type="button" class="mode-seg-btn active">必中モード</button>
+          <button id="btn-mode-avoid" type="button" class="mode-seg-btn">回避モード</button>
+        </div>
+        <label class="stealth-toggle-row">
+          <span>1回ごとにリセット</span>
+          <span class="switch">
+            <input id="stealth-auto-reset" type="checkbox" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+      <div id="stealth-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-stealth-clear" class="btn btn-secondary">通常に戻す</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Color Palette Modal -->
+  <div id="modal-color" class="modal-backdrop">
+    <div class="modal-card" style="max-width: 320px;">
+      <div class="modal-header">
+        <h2 class="modal-title">色を選択</h2>
+        <button class="icon-btn" data-close-modal="modal-color">✕</button>
+      </div>
+      <div id="color-palette-grid" class="color-palette-grid"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'private_roulette_multi_state_v1'; // 1個版とは別に保存する
+      const MAX_ITEMS = 32;
+      const TAU = Math.PI * 2;
+      const TEXT_DARK = '#111827';
+      const TEXT_LIGHT = '#ffffff';
+      const LABEL_MAX_CHARS = 12;  // これより長い項目名は省略して表示
+      const WHEEL_EDGE_GAP = 10;   // 外周と項目名の間の余白
+      const WHEEL_INNER_R = 26;    // 中心ピンを避ける半径
+      const COLOR_CHOICES = [
+        '#73ffff', '#ffff73', '#ff7b7b', '#73ff73',
+        '#93c5fd', '#fdba74', '#c084fc', '#f9a8d4',
+        '#5eead4', '#fde047', '#fca5a5', '#cbd5e1'
+      ];
+      const PALETTES = [
+        COLOR_CHOICES,
+        ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'],
+        ['#fecdd3', '#fde68a', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fed7aa', '#e2e8f0', '#fbcfe8'],
+        ['#0f172a', '#334155', '#64748b', '#94a3b8', '#cbd5e1', '#475569', '#1e293b', '#e2e8f0']
+      ];
+
+      const DEFAULT_SETTINGS = {
+        wheelCount: 2,
+        durationSec: 6,
+        spinSound: 'drum',
+        winSound: 'cymbal',
+        textSize: 'medium',
+        horizontalText: false,
+        resultSize: 'medium',
+        muted: false,
+        paletteIndex: 0
+      };
+
+      const DEFAULT_ITEMS = [
+        { id: uid(), label: 'A', ratio: 1, color: '#73ffff' },
+        { id: uid(), label: 'B', ratio: 1, color: '#ffff73' },
+        { id: uid(), label: 'C', ratio: 1, color: '#ff7b7b' },
+        { id: uid(), label: 'D', ratio: 1, color: '#73ff73' }
+      ];
+
+      let state = {
+        items: structuredCloneSafe(DEFAULT_ITEMS),
+        settings: { ...DEFAULT_SETTINGS },
+        history: []
+      };
+
+      let prevViewBeforeSettings = 'editor';
+      let isSpinning = false;
+      let animFrameId = null;
+      let audioCtx = null;
+      let riggedItemId = null;
+      let riggedMode = 'hit'; // 'hit' | 'avoid'
+      let riggedAutoReset = true;
+      let pendingColorTargetId = null;
+      let labelLayoutCache = { key: '', layouts: [] };
+
+
+      function uid() {
+        return 'id_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+
+      function structuredCloneSafe(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.items) && parsed.items.length > 0) state.items = parsed.items.slice(0, MAX_ITEMS);
+          if (parsed.settings) state.settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+          delete state.settings.textColor; // 以前の版の「文字色」設定は使わない
+          if (Array.isArray(parsed.history)) state.history = parsed.history;
+        } catch (e) {
+          // ignore storage errors
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // ignore quota or sandboxed storage errors
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.remove('open');
+      }
+
+      function switchView(name) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById('view-' + name).classList.add('active');
+        if (name === 'roulette') {
+          buildWheelGrid();
+          layoutWheels();
+          drawAllWheels();
+          updateMuteIcon();
+        } else if (name === 'settings') {
+          syncSettingsUI();
+        }
+      }
+
+      /* ==================== EDITOR ==================== */
+      function renderEditor() {
+        const container = document.getElementById('item-list');
+        container.innerHTML = '';
+
+        state.items.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'item-row';
+
+          // Move buttons
+          const moveDiv = document.createElement('div');
+          moveDiv.className = 'move-controls';
+          const upBtn = document.createElement('button');
+          upBtn.className = 'move-btn';
+          upBtn.textContent = '▲';
+          upBtn.disabled = idx === 0;
+          upBtn.title = '上へ移動';
+          upBtn.addEventListener('click', () => {
+            if (idx === 0) return;
+            [state.items[idx - 1], state.items[idx]] = [state.items[idx], state.items[idx - 1]];
+            saveState();
+            renderEditor();
+          });
+
+          const downBtn = document.createElement('button');
+          downBtn.className = 'move-btn';
+          downBtn.textContent = '▼';
+          downBtn.disabled = idx === state.items.length - 1;
+          downBtn.title = '下へ移動';
+          downBtn.addEventListener('click', () => {
+            if (idx === state.items.length - 1) return;
+            [state.items[idx + 1], state.items[idx]] = [state.items[idx], state.items[idx + 1]];
+            saveState();
+            renderEditor();
+          });
+          moveDiv.append(upBtn, downBtn);
+
+          // Color swatch (opens 12-color palette modal)
+          const swatchWrap = document.createElement('div');
+          swatchWrap.className = 'color-swatch-wrap';
+          const swatchBtn = document.createElement('button');
+          swatchBtn.type = 'button';
+          swatchBtn.className = 'color-swatch';
+          swatchBtn.style.background = item.color;
+          swatchBtn.title = '色を選択';
+          swatchBtn.setAttribute('aria-label', '色を選択');
+          swatchBtn.addEventListener('click', () => {
+            openColorPalette(item.id, item.color);
+          });
+          swatchWrap.append(swatchBtn);
+
+          // Label input
+          const labelInput = document.createElement('input');
+          labelInput.type = 'text';
+          labelInput.className = 'text-input';
+          labelInput.placeholder = `${idx + 1}. 項目を入力`;
+          labelInput.value = item.label;
+          labelInput.addEventListener('input', (e) => {
+            item.label = e.target.value;
+            saveState();
+          });
+
+          // Ratio input
+          const ratioInput = document.createElement('input');
+          ratioInput.type = 'number';
+          ratioInput.className = 'ratio-input';
+          ratioInput.min = '0.1';
+          ratioInput.step = 'any';
+          ratioInput.value = item.ratio;
+          ratioInput.addEventListener('change', (e) => {
+            let v = parseFloat(e.target.value);
+            if (isNaN(v) || v <= 0) v = 1;
+            item.ratio = v;
+            e.target.value = v;
+            saveState();
+          });
+
+          // Delete button
+          const delBtn = document.createElement('button');
+          delBtn.className = 'del-btn';
+          delBtn.textContent = '×';
+          delBtn.title = '削除';
+          delBtn.addEventListener('click', () => {
+            if (state.items.length <= 2) {
+              showToast('項目は2つ以上必要です');
+              return;
+            }
+            state.items = state.items.filter(x => x.id !== item.id);
+            if (riggedItemId === item.id) {
+              riggedItemId = null;
+            }
+            updateStealthVisual();
+            saveState();
+            renderEditor();
+          });
+
+          row.append(moveDiv, swatchWrap, labelInput, ratioInput, delBtn);
+          container.appendChild(row);
+        });
+      }
+
+      function nextColor(index) {
+        const pal = PALETTES[state.settings.paletteIndex % PALETTES.length];
+        return pal[index % pal.length];
+      }
+
+      function getActiveItems() {
+        return state.items
+          .map((item, i) => ({
+            ...item,
+            displayLabel: (item.label || '').trim(), // 空ならルーレットにも結果にも文字を出さない
+            listLabel: (item.label || '').trim() || `${i + 1}番目（名前なし）`, // 一覧で見分けるための名前
+            weight: Number(item.ratio) > 0 ? Number(item.ratio) : 1
+          }));
+      }
+
+      /* ==================== AUDIO (WEB AUDIO API) ==================== */
+      function ensureAudio() {
+        if (state.settings.muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTickSound() {
+        const ctx = ensureAudio();
+        if (!ctx || state.settings.spinSound === 'none') return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        if (state.settings.spinSound === 'drum') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(80, now + 0.055);
+          gain.gain.setValueAtTime(0.34, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(480, now + 0.035);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        }
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      function playWinSound() {
+        const ctx = ensureAudio();
+        const type = state.settings.winSound;
+        if (!ctx || type === 'none') return;
+        const now = ctx.currentTime;
+
+        if (type === 'cymbal') {
+          const freqs = [523.25, 659.25, 783.99, 1046.5];
+          freqs.forEach((f) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, now);
+            g.gain.setValueAtTime(0.055, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.9);
+          });
+        } else if (type === 'fanfare') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((f, idx) => {
+            const t = now + idx * 0.1;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.09, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + (idx === 3 ? 0.55 : 0.15));
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.6);
+          });
+        } else if (type === 'chime') {
+          [659.25, 523.25].forEach((f, idx) => {
+            const t = now + idx * 0.18;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t);
+            g.gain.setValueAtTime(0.1, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+            osc.connect(g);
+            g.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.5);
+          });
+        }
+      }
+
+      /* ==================== WHEEL CANVAS ==================== */
+      // 扇形の色ごとに、黒と白のうちコントラストが高い方を選ぶ
+      function relativeLuminance(hex) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+        if (!m) return 1;
+        const n = parseInt(m[1], 16);
+        const lin = (v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+      }
+
+      function getTextColorForBg(hex) {
+        const bg = relativeLuminance(hex);
+        const contrastDark = (bg + 0.05) / (relativeLuminance(TEXT_DARK) + 0.05);
+        const contrastLight = (relativeLuminance(TEXT_LIGHT) + 0.05) / (bg + 0.05);
+        return contrastDark >= contrastLight ? TEXT_DARK : TEXT_LIGHT;
+      }
+
+      // 項目名の大きさは画面上の大きさ（CSS px）で決め、ルーレットの座標に直す
+      function getFontPx() {
+        const s = state.settings.textSize;
+        const css = s === 'small' ? 11 : s === 'large' ? 18 : 14;
+        return Math.round(css * WHEEL_UNITS / wheelCssSize);
+      }
+
+      // 項目名をこれ以上小さくしない（画面上で 6px）
+      function minFontPx() {
+        return Math.max(1, Math.round(6 * WHEEL_UNITS / wheelCssSize));
+      }
+
+      /* ---------- 項目名を扇形に収める ---------- */
+      function wheelFont(px) {
+        return `700 ${px}px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif`;
+      }
+
+      // 中心角 0・半角 half の扇形に、点が余白付きで入っているか
+      function pointInSlice(x, y, half, radius) {
+        const r = Math.hypot(x, y);
+        if (r > radius - 4 || r < WHEEL_INNER_R) return false;
+        const room = half - Math.abs(Math.atan2(y, x));
+        if (room < 0) return false;
+        return room >= Math.PI / 2 || r * Math.sin(room) >= 3;
+      }
+
+      // 中心 (d, 0)・向き phi・幅 w・高さ h の文字枠が扇形に入っているか
+      function rectInSlice(d, phi, w, h, half, radius) {
+        const ux = Math.cos(phi), uy = Math.sin(phi);
+        const hw = w / 2, hh = h / 2;
+        return [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([sx, sy]) =>
+          pointInSlice(d + sx * hw * ux - sy * hh * uy, sx * hw * uy + sy * hh * ux, half, radius));
+      }
+
+      // 水平表示は回転中も向きが変わるので、文字枠を囲む円で判定する
+      function circleInSlice(d, rho, half, radius) {
+        if (d + rho > radius - 4 || d - rho < WHEEL_INNER_R) return false;
+        const edgeDist = half >= Math.PI / 2 ? d : d * Math.sin(half);
+        return edgeDist - rho >= 3;
+      }
+
+      // 収まる最大の文字サイズと位置を探す（mode: tangent / radial / horizontal）
+      function fitText(ctx, text, mode, half, radius, maxPx) {
+        ctx.font = wheelFont(100);
+        const widthPerPx = ctx.measureText(text).width / 100;
+        const minPx = minFontPx();
+        for (let px = maxPx; px >= minPx; px--) {
+          const w = widthPerPx * px;
+          const h = px;
+          if (mode === 'radial') {
+            const d = radius - WHEEL_EDGE_GAP - w / 2;
+            if (rectInSlice(d, 0, w, h, half, radius)) return { px, d };
+          } else if (mode === 'tangent') {
+            for (const f of [0.72, 0.66, 0.6, 0.78]) {
+              if (rectInSlice(radius * f, Math.PI / 2, w, h, half, radius)) return { px, d: radius * f };
+            }
+          } else {
+            const rho = Math.hypot(w, h) / 2;
+            for (const f of [0.68, 0.6, 0.52, 0.76]) {
+              if (circleInSlice(radius * f, rho, half, radius)) return { px, d: radius * f };
+            }
+          }
+        }
+        return null;
+      }
+
+      // 最小サイズでも入らないときだけ末尾を「…」で省略する
+      function layoutLabel(ctx, label, mode, half, radius, maxPx) {
+        const chars = Array.from(label);
+        const first = chars.length > LABEL_MAX_CHARS ? chars.slice(0, LABEL_MAX_CHARS - 1).join('') + '…' : label;
+        let fit = fitText(ctx, first, mode, half, radius, maxPx);
+        if (fit) return { text: first, mode, ...fit };
+        for (let n = Math.min(chars.length, LABEL_MAX_CHARS - 1) - 1; n >= 1; n--) {
+          const text = chars.slice(0, n).join('') + '…';
+          fit = fitText(ctx, text, mode, half, radius, maxPx);
+          if (fit) return { text, mode, ...fit };
+        }
+        return null;
+      }
+
+      function getLabelLayouts(ctx, items, total, radius) {
+        const maxPx = getFontPx();
+        const horizontal = !!state.settings.horizontalText;
+        const key = JSON.stringify([items.map(it => [it.displayLabel, it.weight]), maxPx, horizontal, wheelCssSize]);
+        if (labelLayoutCache.key === key) return labelLayoutCache.layouts;
+
+        const build = (mode) => items.map((it) => it.displayLabel
+          ? layoutLabel(ctx, it.displayLabel, mode, (it.weight / total) * Math.PI, radius, maxPx)
+          : null);
+
+        let layouts;
+        if (horizontal) {
+          layouts = build('horizontal');
+        } else {
+          // 外周に沿う向きで十分な大きさに収まればそのまま、収まらなければ放射状に並べる
+          const tangent = build('tangent');
+          const okPx = Math.round(maxPx * 0.8);
+          const tangentOk = tangent.every((l, i) =>
+            !items[i].displayLabel || (l && l.text === items[i].displayLabel && l.px >= okPx));
+          layouts = tangentOk ? tangent : build('radial');
+        }
+        labelLayoutCache = { key, layouts };
+        return layouts;
+      }
+
+      /* ---------- 複数のルーレット ---------- */
+      const MAX_WHEELS = 6;
+      const SPIN_TURNS_PER_SEC = 2.8; // 回っている間の速さ（1秒あたりの回転数）
+      const WHEEL_UNITS = 640;     // ルーレットはこの大きさの座標で描き、表示サイズに合わせて縮める
+      const POINTER_SVG = '<svg class="wheel-pointer" viewBox="0 0 32 46" aria-hidden="true">'
+        + '<circle cx="16" cy="14" r="11" fill="#64748b"/><circle cx="16" cy="14" r="5" fill="#ffffff"/>'
+        + '<polygon points="12,23 20,23 16,45" fill="#475569"/></svg>';
+
+      let wheelAngles = Array.from({ length: MAX_WHEELS }, () => -Math.PI / 2); // 最初の項目が上から始まる
+      let wheelCells = [];         // 画面上のルーレット：{ canvas, result, label, prob }
+      let wheelCssSize = 320;      // いま表示しているルーレット1つの大きさ（CSS px）
+      let spinToken = 0;           // 止めた抽選の続きが動かないようにする目印
+
+      function wheelCount() {
+        const n = Math.round(Number(state.settings.wheelCount));
+        return Number.isFinite(n) ? Math.min(MAX_WHEELS, Math.max(1, n)) : 1;
+      }
+
+      // 設定の数だけルーレットを並べる（数が変わったときだけ作り直す）
+      function buildWheelGrid() {
+        const n = wheelCount();
+        if (wheelCells.length === n) return;
+        const grid = document.getElementById('wheel-grid');
+        grid.innerHTML = '';
+        wheelCells = [];
+        for (let i = 0; i < n; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'wheel-cell';
+
+          const wrap = document.createElement('div');
+          wrap.className = 'wheel-container';
+          wrap.innerHTML = POINTER_SVG;
+          const canvas = document.createElement('canvas');
+          canvas.className = 'wheel-canvas';
+          canvas.width = WHEEL_UNITS;
+          canvas.height = WHEEL_UNITS;
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', n > 1 ? `ルーレット${i + 1}` : 'ルーレット');
+          wrap.append(canvas);
+          if (n > 1) {
+            const num = document.createElement('span');
+            num.className = 'wheel-number';
+            num.textContent = String(i + 1);
+            wrap.append(num);
+          }
+
+          const result = document.createElement('div');
+          result.className = 'cell-result';
+          result.style.visibility = 'hidden';
+          const label = document.createElement('div');
+          label.className = 'result-label';
+          const prob = document.createElement('div');
+          prob.className = 'result-prob';
+          result.append(label, prob);
+
+          cell.append(wrap, result);
+          grid.append(cell);
+          wheelCells.push({ canvas, result, label, prob });
+        }
+        grid.classList.toggle('multi', n > 1);
+      }
+
+      // 画面に収まるいちばん大きいサイズと列の数を選ぶ
+      function layoutWheels() {
+        const stage = document.querySelector('.roulette-stage');
+        const grid = document.getElementById('wheel-grid');
+        if (!stage.clientWidth) return;
+        const n = wheelCells.length || wheelCount();
+        const cs = getComputedStyle(stage);
+        const W = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const H = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+          - (document.getElementById('btn-spin').offsetHeight || 46) - (parseFloat(cs.rowGap) || 0);
+        const gapX = 12, gapY = 14;
+        const resH = n === 1 ? 76 : 40;
+        let best = { size: 0, cols: 1 };
+        for (let cols = 1; cols <= n; cols++) {
+          const rows = Math.ceil(n / cols);
+          const byW = (W - gapX * (cols - 1)) / cols;
+          // 針が上に約6%はみ出す分も高さに含める
+          const byH = (H - gapY * (rows - 1) - rows * (resH + 6)) / (rows * 1.06);
+          const size = Math.floor(Math.min(byW, byH, 320));
+          if (size > best.size) best = { size, cols };
+        }
+        wheelCssSize = Math.max(60, best.size); // 横幅には必ず収める（高さが足りないときだけ縦に流す）
+        grid.style.setProperty('--wheel-size', wheelCssSize + 'px');
+        grid.style.setProperty('--cols', String(best.cols));
+        grid.style.setProperty('--res-h', resH + 'px');
+        const px = Math.min(1024, Math.round(wheelCssSize * (window.devicePixelRatio || 1)));
+        wheelCells.forEach(({ canvas }) => {
+          if (canvas.width !== px) {
+            canvas.width = px;
+            canvas.height = px;
+          }
+        });
+      }
+
+      // 回転中は、止まった形の絵を1枚だけ作っておき、それを回して描く（端末の負担を減らす）
+      let wheelSprite = { key: '', canvas: null };
+      function getWheelSprite(px) {
+        const items = getActiveItems();
+        const key = JSON.stringify([px, wheelCssSize, getFontPx(), items.map(it => [it.displayLabel, it.weight, it.color])]);
+        if (wheelSprite.key !== key) {
+          const c = document.createElement('canvas');
+          c.width = px;
+          c.height = px;
+          paintWheel(c.getContext('2d'), px, 0);
+          wheelSprite = { key, canvas: c };
+        }
+        return wheelSprite.canvas;
+      }
+
+      // fast：回転中の描き方（水平表示は文字の向きが変わってしまうので使わない）
+      function drawWheel(i, fast) {
+        const ref = wheelCells[i];
+        if (!ref) return;
+        const canvas = ref.canvas;
+        const ctx = canvas.getContext('2d');
+        const px = canvas.width;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, px, px);
+        if (fast && !state.settings.horizontalText) {
+          const h = px / 2;
+          ctx.translate(h, h);
+          ctx.rotate(wheelAngles[i]);
+          ctx.drawImage(getWheelSprite(px), -h, -h);
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          return;
+        }
+        paintWheel(ctx, px, wheelAngles[i]);
+      }
+
+      function paintWheel(ctx, px, angle) {
+        const k = px / WHEEL_UNITS;
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+
+        const size = WHEEL_UNITS;
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = size / 2 - 8;
+
+        const items = getActiveItems();
+        const total = items.reduce((sum, it) => sum + it.weight, 0);
+        if (total <= 0) return;
+
+        let startAngle = angle;
+        const layouts = getLabelLayouts(ctx, items, total, radius);
+
+        items.forEach((item, idx) => {
+          const sliceAngle = (item.weight / total) * Math.PI * 2;
+          const endAngle = startAngle + sliceAngle;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, startAngle, endAngle);
+          ctx.closePath();
+          ctx.fillStyle = item.color;
+          ctx.fill();
+
+          if (items.length > 1) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+          const layout = layouts[idx];
+          if (layout) {
+            const midAngle = startAngle + sliceAngle / 2;
+            ctx.save();
+            ctx.translate(cx, cy);
+            if (layout.mode === 'horizontal') {
+              ctx.translate(Math.cos(midAngle) * layout.d, Math.sin(midAngle) * layout.d);
+            } else if (layout.mode === 'tangent') {
+              ctx.rotate(midAngle + Math.PI / 2);
+              ctx.translate(0, -layout.d);
+            } else {
+              ctx.rotate(midAngle);
+              ctx.translate(layout.d, 0);
+            }
+            ctx.fillStyle = getTextColorForBg(item.color);
+            ctx.font = wheelFont(layout.px);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(layout.text, 0, 0);
+            ctx.restore();
+          }
+
+          startAngle = endAngle;
+        });
+
+        // 中心のピン
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#64748b';
+        ctx.fill();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+
+      function drawAllWheels() {
+        wheelCells.forEach((_, i) => drawWheel(i));
+      }
+
+      function getSliceIndexAtTop(angle) {
+        const items = getActiveItems();
+        const total = items.reduce((s, it) => s + it.weight, 0);
+        const pointerAngle = -Math.PI / 2; // 針は真上
+        let rel = (pointerAngle - angle) % (Math.PI * 2);
+        if (rel < 0) rel += Math.PI * 2;
+
+        let acc = 0;
+        for (let i = 0; i < items.length; i++) {
+          const slice = (items[i].weight / total) * Math.PI * 2;
+          if (rel >= acc && rel < acc + slice) {
+            return { index: i, item: items[i], prob: (items[i].weight / total) * 100 };
+          }
+          acc += slice;
+        }
+        return { index: 0, item: items[0], prob: (items[0].weight / total) * 100 };
+      }
+
+      // 回転角を 0〜2π に戻す（見た目は変わらない）
+      function normalizeAngle(a) {
+        return ((a % TAU) + TAU) % TAU;
+      }
+
+      // 回転中なら止める（結果はどれも出さず、履歴にも残さない）
+      function stopSpin() {
+        if (!isSpinning) return;
+        spinToken++;
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+        isSpinning = false;
+        wheelAngles = wheelAngles.map(normalizeAngle);
+        drawAllWheels();
+        document.getElementById('btn-spin').disabled = false;
+        hideAllResults();
+        updateStealthVisual();
+      }
+
+      // 必中・回避の設定から、このルーレットで止める項目を選ぶ（-1 は指定なし）
+      function pickRigTarget(items) {
+        if (riggedMode === 'hit') return items.findIndex(it => it.id === riggedItemId);
+        const candidates = items
+          .map((it, idx) => ({ idx, weight: it.weight, id: it.id }))
+          .filter(c => c.id !== riggedItemId);
+        const candWeight = candidates.reduce((sum, c) => sum + c.weight, 0);
+        if (candidates.length === 0 || candWeight <= 0) return -1;
+        let r = Math.random() * candWeight;
+        for (const c of candidates) {
+          r -= c.weight;
+          if (r <= 0) return c.idx;
+        }
+        return candidates[candidates.length - 1].idx;
+      }
+
+      // 今の角度から、targetIdx の扇形（ふちを避けた内側）が針に来るまでの回転量
+      function deltaToSlice(startAngle, targetIdx, items) {
+        const totalWeight = items.reduce((sum, it) => sum + it.weight, 0);
+        let acc = 0;
+        for (let i = 0; i < targetIdx; i++) acc += (items[i].weight / totalWeight) * TAU;
+        const sliceWidth = (items[targetIdx].weight / totalWeight) * TAU;
+        const safeMargin = sliceWidth * 0.15;
+        const pickRel = acc + safeMargin + Math.random() * Math.max(0.001, sliceWidth - safeMargin * 2);
+        const desiredMod = (-Math.PI / 2 - pickRel) % TAU;
+        let delta = (desiredMod - startAngle % TAU) % TAU;
+        if (delta < 0) delta += TAU;
+        return delta;
+      }
+
+      // 全部のルーレットを同時に回し始め、設定の長さごとに1つずつ止める（3秒なら 3・6・9…秒）
+      function spinWheel() {
+        if (isSpinning) return;
+        const items = getActiveItems();
+        if (items.length === 0) return;
+        buildWheelGrid();
+
+        ensureAudio();
+        isSpinning = true;
+        document.getElementById('btn-spin').disabled = true;
+        hideAllResults();
+
+        const stepMs = (state.settings.durationSec || 6) * 1000; // 止まる間隔＝設定の長さ
+        // 当たりの固定は、全部止まった時点で使ったことにする（途中で止めたら残す）
+        const rigAtStart = riggedItemId;
+        const clearRigOnFinish = !!riggedItemId &&
+          (riggedAutoReset || (riggedMode === 'hit' && items.findIndex(it => it.id === riggedItemId) === -1));
+
+        // それぞれ一定の速さで回り、自分の番の stepMs の間だけ一定の割合で減速して止まる。
+        // 最後まで目に見える速さで動くので、止まって見えた瞬間に結果が出る。
+        const spins = wheelCells.map((_, i) => {
+          const brakeAt = i * stepMs;           // ここから減速を始める
+          const stopAt = (i + 1) * stepMs;      // ここで止まる
+          const turns = Math.max(4, Math.round(SPIN_TURNS_PER_SEC * (stepMs / 1000) * (i + 0.5)));
+          const start = wheelAngles[i];
+          let delta = Math.random() * TAU;
+          if (riggedItemId) {
+            const idx = pickRigTarget(items);
+            if (idx !== -1) delta = deltaToSlice(start, idx, items);
+          }
+          const total = turns * TAU + delta;
+          const speed = total / (brakeAt + stepMs / 2); // 減速に入るときの速さとつながる値（rad/ms）
+          return { i, start, total, speed, brakeAt, stopAt, done: false, slice: getSliceIndexAtTop(start).index, result: null };
+        });
+
+        function angleAt(sp, ms) {
+          if (ms <= sp.brakeAt) return sp.start + sp.speed * ms;
+          const u = Math.min(1, (ms - sp.brakeAt) / stepMs);
+          return sp.start + sp.speed * sp.brakeAt + (sp.speed * stepMs / 2) * (1 - (1 - u) * (1 - u));
+        }
+
+        const startTime = performance.now();
+        const token = ++spinToken;
+
+        function frame(now) {
+          if (token !== spinToken) return;
+          let ticked = false;
+          let stoppedNow = false;
+          for (const sp of spins) {
+            if (sp.done) continue;
+            const ms = now - startTime;
+            const stopped = ms >= sp.stopAt;
+            wheelAngles[sp.i] = stopped ? sp.start + sp.total : angleAt(sp, ms);
+            drawWheel(sp.i, !stopped);
+            const slice = getSliceIndexAtTop(wheelAngles[sp.i]).index;
+            if (slice !== sp.slice) {
+              sp.slice = slice;
+              ticked = true;
+            }
+            if (stopped) {
+              sp.done = true;
+              wheelAngles[sp.i] = normalizeAngle(wheelAngles[sp.i]);
+              drawWheel(sp.i, false); // 止まったら、くっきりした形で描き直す
+              sp.result = getSliceIndexAtTop(wheelAngles[sp.i]);
+              showCellResult(sp.i, sp.result);
+              stoppedNow = true;
+            }
+          }
+          if (stoppedNow) playWinSound();
+          else if (ticked) playTickSound();
+
+          if (spins.some(sp => !sp.done)) {
+            animFrameId = requestAnimationFrame(frame);
+            return;
+          }
+          isSpinning = false;
+          animFrameId = null;
+          if (clearRigOnFinish && riggedItemId === rigAtStart) riggedItemId = null;
+          document.getElementById('btn-spin').disabled = false;
+          updateStealthVisual();
+          recordHistory(spins.map(sp => sp.result));
+        }
+
+        animFrameId = requestAnimationFrame(frame);
+      }
+
+      // 1つのルーレットの結果を、その下に1行で出す
+      function showCellResult(i, res) {
+        const c = wheelCells[i];
+        if (!c) return;
+        const multi = wheelCells.length > 1;
+        c.label.textContent = '';
+        if (res.item.displayLabel) {
+          c.label.textContent = multi ? res.item.displayLabel : `「${res.item.displayLabel}」`;
+        } else {
+          // 名前が空の項目は、当たった扇形の色を丸で示す
+          const swatch = document.createElement('span');
+          swatch.className = 'result-swatch';
+          swatch.style.background = res.item.color;
+          swatch.setAttribute('role', 'img');
+          swatch.setAttribute('aria-label', '名前なしの項目');
+          c.label.append(swatch);
+        }
+        c.prob.textContent = multi ? `${res.prob.toFixed(1)}%` : `的中確率：${res.prob.toFixed(1)}%`;
+        c.result.style.visibility = 'visible';
+        c.result.classList.remove('pop');
+        void c.result.offsetWidth; // 表示のたびにふわっと出す
+        c.result.classList.add('pop');
+        fitResultLabel(c.label);
+      }
+
+      function hideAllResults() {
+        wheelCells.forEach((c) => { c.result.style.visibility = 'hidden'; });
+      }
+
+      // 1回の抽選（全部のルーレット）を履歴の1行にまとめる
+      function recordHistory(results) {
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+        state.history.unshift({
+          time: timeStr,
+          results: results.map((r) => ({ label: r.item.displayLabel, color: r.item.color, prob: r.prob.toFixed(1) }))
+        });
+        if (state.history.length > 50) state.history.pop();
+        saveState();
+      }
+
+      // 結果を1行に収める：設定の大きさから始めて、はみ出す間だけ1pxずつ小さくする
+      const RESULT_BASE_PX = { small: 18, medium: 24, large: 32 };
+      const RESULT_BASE_PX_MULTI = { small: 13, medium: 16, large: 20 };
+      function fitResultLabel(el) {
+        const multi = wheelCells.length > 1;
+        const table = multi ? RESULT_BASE_PX_MULTI : RESULT_BASE_PX;
+        const minPx = multi ? 10 : 14;
+        let px = table[state.settings.resultSize] || table.medium;
+        el.style.fontSize = px + 'px';
+        while (px > minPx && el.scrollWidth > el.clientWidth) {
+          px -= 1;
+          el.style.fontSize = px + 'px';
+        }
+      }
+
+      function refitAllResults() {
+        wheelCells.forEach((c) => {
+          if (c.result.style.visibility === 'visible') fitResultLabel(c.label);
+        });
+      }
+
+      function updateMuteIcon() {
+        const btn = document.getElementById('btn-toggle-mute');
+        if (state.settings.muted) {
+          btn.classList.add('muted');
+          btn.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+        } else {
+          btn.classList.remove('muted');
+          btn.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+        }
+      }
+
+      /* ==================== SETTINGS & MODALS ==================== */
+      function syncSettingsUI() {
+        document.getElementById('set-wheel-count').value = String(wheelCount());
+        document.getElementById('set-duration').value = String(state.settings.durationSec);
+        document.getElementById('set-spin-sound').value = state.settings.spinSound;
+        document.getElementById('set-win-sound').value = state.settings.winSound;
+        document.getElementById('set-text-size').value = state.settings.textSize;
+        document.getElementById('set-horizontal').checked = !!state.settings.horizontalText;
+        document.getElementById('set-result-size').value = state.settings.resultSize;
+      }
+
+      function renderHistory() {
+        const body = document.getElementById('history-body');
+        body.innerHTML = '';
+        if (state.history.length === 0) {
+          body.innerHTML = '<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:16px 0;">まだ抽選履歴がありません。</p>';
+          return;
+        }
+        state.history.forEach((h) => {
+          const results = Array.isArray(h.results) ? h.results : [{ label: h.label, color: h.color, prob: h.prob }];
+          const row = document.createElement('div');
+          row.className = 'history-row';
+
+          const left = document.createElement('span');
+          left.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; min-width:0; font-weight:700;';
+          results.forEach((r, idx) => {
+            const one = document.createElement('span');
+            one.style.cssText = 'display:inline-flex; align-items:center; gap:6px;';
+            if (results.length > 1) {
+              const no = document.createElement('span');
+              no.textContent = String(idx + 1);
+              no.style.cssText = 'color:var(--text-muted); font-size:11px; font-weight:600;';
+              one.append(no);
+            }
+            if (r.color) {
+              const dot = document.createElement('span');
+              dot.className = 'stealth-dot';
+              dot.style.background = r.color;
+              one.append(dot);
+            }
+            const name = document.createElement('span');
+            name.textContent = r.label || '';
+            one.append(name);
+            left.append(one);
+          });
+
+          const meta = document.createElement('span');
+          meta.style.cssText = 'color:var(--text-muted); font-size:12px; flex-shrink:0; margin-left:10px;';
+          meta.textContent = results.length === 1 ? `${results[0].prob}% ・ ${h.time}` : h.time;
+
+          row.append(left, meta);
+          body.appendChild(row);
+        });
+      }
+
+      function updateStealthVisual() {
+        if (riggedItemId && !state.items.some(it => it.id === riggedItemId)) {
+          riggedItemId = null;
+        }
+        const armed = !!riggedItemId;
+        ['btn-editor-settings', 'btn-roulette-settings'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('armed', armed);
+        });
+      }
+
+      function syncStealthControls() {
+        const hitBtn = document.getElementById('btn-mode-hit');
+        const avoidBtn = document.getElementById('btn-mode-avoid');
+        hitBtn.className = 'mode-seg-btn' + (riggedMode === 'hit' ? ' active' : '');
+        avoidBtn.className = 'mode-seg-btn' + (riggedMode === 'avoid' ? ' active avoid' : '');
+        document.getElementById('stealth-auto-reset').checked = riggedAutoReset;
+      }
+
+      function renderStealthModal() {
+        syncStealthControls();
+        const body = document.getElementById('stealth-body');
+        body.innerHTML = '';
+        const items = getActiveItems();
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = riggedItemId === item.id;
+          btn.className = 'stealth-option' + (isSelected ? (' selected' + (riggedMode === 'avoid' ? ' avoid' : '')) : '');
+
+          const left = document.createElement('span');
+          left.style.display = 'inline-flex';
+          left.style.alignItems = 'center';
+          left.style.gap = '10px';
+          left.style.minWidth = '0';
+
+          const dot = document.createElement('span');
+          dot.className = 'stealth-dot';
+          dot.style.background = item.color;
+
+          const name = document.createElement('span');
+          name.textContent = item.listLabel;
+          name.style.overflow = 'hidden';
+          name.style.textOverflow = 'ellipsis';
+          name.style.whiteSpace = 'nowrap';
+
+          left.append(dot, name);
+
+          const mark = document.createElement('span');
+          mark.textContent = isSelected ? (riggedMode === 'avoid' ? '回避 ✓' : '必中 ✓') : '';
+          mark.style.fontWeight = '700';
+          mark.style.fontSize = '12px';
+
+          btn.append(left, mark);
+          btn.addEventListener('click', () => {
+            riggedItemId = item.id;
+            updateStealthVisual();
+            closeModal('modal-stealth');
+          });
+          body.appendChild(btn);
+        });
+      }
+
+      function attachSettingsLongPress(buttonId, originView) {
+        const btn = document.getElementById(buttonId);
+        let pressTimer = null;
+        let longPressed = false;
+        const HOLD_MS = 700;
+
+        const start = () => {
+          longPressed = false;
+          clearTimeout(pressTimer);
+          pressTimer = setTimeout(() => {
+            longPressed = true;
+            renderStealthModal();
+            document.getElementById('modal-stealth').classList.add('open');
+          }, HOLD_MS);
+        };
+
+        const cancel = () => {
+          clearTimeout(pressTimer);
+        };
+
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('mouseup', cancel);
+        btn.addEventListener('mouseleave', cancel);
+        btn.addEventListener('touchstart', start, { passive: true });
+        btn.addEventListener('touchend', cancel);
+        btn.addEventListener('touchmove', cancel);
+        btn.addEventListener('touchcancel', cancel);
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        btn.addEventListener('click', (e) => {
+          if (longPressed) {
+            e.preventDefault();
+            e.stopPropagation();
+            longPressed = false;
+            return;
+          }
+          stopSpin();
+          prevViewBeforeSettings = originView;
+          switchView('settings');
+        });
+      }
+
+      function openColorPalette(itemId, currentColor) {
+        pendingColorTargetId = itemId;
+        const grid = document.getElementById('color-palette-grid');
+        grid.innerHTML = '';
+        COLOR_CHOICES.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'palette-swatch-btn' + (hex.toLowerCase() === (currentColor || '').toLowerCase() ? ' selected' : '');
+          btn.style.background = hex;
+          btn.setAttribute('aria-label', hex);
+          btn.addEventListener('click', () => {
+            const target = state.items.find(x => x.id === pendingColorTargetId);
+            if (target) {
+              target.color = hex;
+              saveState();
+              renderEditor();
+            }
+            closeModal('modal-color');
+          });
+          grid.appendChild(btn);
+        });
+        document.getElementById('modal-color').classList.add('open');
+      }
+
+      /* ==================== EVENT BINDINGS ==================== */
+      function bindEvents() {
+        // Editor buttons
+        document.getElementById('btn-add-item').addEventListener('click', () => {
+          if (state.items.length >= MAX_ITEMS) {
+            showToast(`項目は${MAX_ITEMS}個までです`);
+            return;
+          }
+          state.items.push({
+            id: uid(),
+            label: '',
+            ratio: 1,
+            color: nextColor(state.items.length)
+          });
+          saveState();
+          renderEditor();
+        });
+
+        document.getElementById('btn-bulk-duplicate').addEventListener('click', () => {
+          if (state.items.length * 2 > MAX_ITEMS) {
+            showToast(`複製すると${MAX_ITEMS}個を超えるため実行できません`);
+            return;
+          }
+          const snapshot = structuredCloneSafe(state.items);
+          snapshot.forEach((it) => {
+            state.items.push({
+              id: uid(),
+              label: it.label,
+              ratio: it.ratio,
+              color: it.color
+            });
+          });
+          saveState();
+          renderEditor();
+          showToast(`${snapshot.length}項目を複製しました`);
+        });
+
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          state.items = [
+            { id: uid(), label: '', ratio: 1, color: nextColor(0) },
+            { id: uid(), label: '', ratio: 1, color: nextColor(1) },
+            { id: uid(), label: '', ratio: 1, color: nextColor(2) }
+          ];
+          riggedItemId = null;
+          updateStealthVisual();
+          saveState();
+          renderEditor();
+          showToast('項目をリセットしました');
+        });
+
+        document.getElementById('btn-create-wheel').addEventListener('click', () => {
+          hideAllResults();
+          switchView('roulette');
+        });
+
+        // Roulette buttons
+        document.getElementById('btn-back-editor').addEventListener('click', () => {
+          stopSpin();
+          switchView('editor');
+        });
+
+        document.getElementById('btn-spin').addEventListener('click', spinWheel);
+
+        // 画面の向きや幅が変わったら、ルーレットの大きさと結果の文字を合わせ直す
+        window.addEventListener('resize', () => {
+          if (!document.getElementById('view-roulette').classList.contains('active')) return;
+          layoutWheels();
+          drawAllWheels();
+          refitAllResults();
+        });
+
+        document.getElementById('btn-toggle-mute').addEventListener('click', () => {
+          state.settings.muted = !state.settings.muted;
+          saveState();
+          updateMuteIcon();
+          showToast(state.settings.muted ? 'サウンドをオフにしました' : 'サウンドをオンにしました');
+        });
+
+        document.getElementById('btn-cycle-palette').addEventListener('click', () => {
+          state.settings.paletteIndex = (state.settings.paletteIndex + 1) % PALETTES.length;
+          const pal = PALETTES[state.settings.paletteIndex];
+          state.items.forEach((it, idx) => {
+            it.color = pal[idx % pal.length];
+          });
+          saveState();
+          renderEditor();
+          drawAllWheels();
+          showToast('配色テーマを切り替えました');
+        });
+
+        document.getElementById('btn-open-history').addEventListener('click', () => {
+          renderHistory();
+          document.getElementById('modal-history').classList.add('open');
+        });
+
+        document.getElementById('btn-clear-history').addEventListener('click', () => {
+          state.history = [];
+          saveState();
+          renderHistory();
+          showToast('履歴をクリアしました');
+        });
+
+        // Settings navigation (short tap = settings, long press = hidden selector)
+        attachSettingsLongPress('btn-editor-settings', 'editor');
+        attachSettingsLongPress('btn-roulette-settings', 'roulette');
+
+        document.getElementById('btn-mode-hit').addEventListener('click', () => {
+          riggedMode = 'hit';
+          renderStealthModal();
+        });
+
+        document.getElementById('btn-mode-avoid').addEventListener('click', () => {
+          riggedMode = 'avoid';
+          renderStealthModal();
+        });
+
+        document.getElementById('stealth-auto-reset').addEventListener('change', (e) => {
+          riggedAutoReset = e.target.checked;
+        });
+
+        document.getElementById('btn-stealth-clear').addEventListener('click', () => {
+          riggedItemId = null;
+          updateStealthVisual();
+          closeModal('modal-stealth');
+        });
+
+        document.getElementById('btn-back-from-settings').addEventListener('click', () => {
+          switchView(prevViewBeforeSettings);
+        });
+
+        // Settings controls
+        document.getElementById('set-wheel-count').addEventListener('change', (e) => {
+          state.settings.wheelCount = Number(e.target.value);
+          saveState();
+          hideAllResults();
+        });
+        document.getElementById('set-duration').addEventListener('change', (e) => {
+          state.settings.durationSec = Number(e.target.value);
+          saveState();
+        });
+        document.getElementById('set-spin-sound').addEventListener('change', (e) => {
+          state.settings.spinSound = e.target.value;
+          saveState();
+        });
+        document.getElementById('set-win-sound').addEventListener('change', (e) => {
+          state.settings.winSound = e.target.value;
+          saveState();
+        });
+        document.getElementById('set-text-size').addEventListener('change', (e) => {
+          state.settings.textSize = e.target.value;
+          saveState();
+        });
+        document.getElementById('set-horizontal').addEventListener('change', (e) => {
+          state.settings.horizontalText = e.target.checked;
+          saveState();
+        });
+        document.getElementById('set-result-size').addEventListener('change', (e) => {
+          state.settings.resultSize = e.target.value;
+          saveState();
+        });
+
+        document.getElementById('btn-reset-settings').addEventListener('click', () => {
+          state.settings = { ...DEFAULT_SETTINGS };
+          saveState();
+          hideAllResults();
+          syncSettingsUI();
+          showToast('設定をリセットしました');
+        });
+
+        // Modals close
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+        });
+
+        document.querySelectorAll('.modal-backdrop').forEach(bd => {
+          bd.addEventListener('click', (e) => {
+            if (e.target === bd) bd.classList.remove('open');
+          });
+        });
+      }
+
+      loadState();
+      bindEvents();
+      renderEditor();
+    })();
+  </script>
+  <script>
+    // オフラインでも開けるようにする（対応していないブラウザでは何もしない）
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
