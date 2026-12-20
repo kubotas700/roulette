@@ -1228,8 +1228,8 @@
           delBtn.textContent = '×';
           delBtn.title = '削除';
           delBtn.addEventListener('click', () => {
-            if (state.items.length <= 2) {
-              showToast('項目は2つ以上必要です');
+            if (state.items.length <= 1) {
+              showToast('項目は1つ以上必要です');
               return;
             }
             state.items = state.items.filter(x => x.id !== item.id);
@@ -1274,31 +1274,76 @@
         return audioCtx;
       }
 
+      // 回転中の音の出口。大きくしても音割れしないよう、強すぎる瞬間だけ抑える
+      let tickBus = null;
+      let tickNoise = null; // ドラムの「パシッ」に使う短い雑音
+      function getTickBus(ctx) {
+        if (!tickBus || tickBus.context !== ctx) {
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -8;
+          comp.knee.value = 4;
+          comp.ratio.value = 12;
+          comp.attack.value = 0.002;
+          comp.release.value = 0.08;
+          comp.connect(ctx.destination);
+          tickBus = comp;
+          const len = Math.floor(ctx.sampleRate * 0.08);
+          tickNoise = ctx.createBuffer(1, len, ctx.sampleRate);
+          const d = tickNoise.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        return tickBus;
+      }
+
+      // スマホのスピーカーは低い音（300Hzくらいより下）がほとんど出ないので、
+      // それより高い音を中心にして、音量も上げる
       function playTickSound() {
         const ctx = ensureAudio();
         if (!ctx || state.settings.spinSound === 'none') return;
+        const out = getTickBus(ctx);
         const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
 
         if (state.settings.spinSound === 'drum') {
+          // 胴の音
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
           osc.type = 'triangle';
-          osc.frequency.setValueAtTime(180, now);
-          osc.frequency.exponentialRampToValueAtTime(80, now + 0.055);
-          gain.gain.setValueAtTime(0.34, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.05);
+          g.gain.setValueAtTime(0.9, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(g);
+          g.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.065);
+          // 皮を叩く「パシッ」：雑音を 1.8kHz あたりだけ通す
+          const src = ctx.createBufferSource();
+          src.buffer = tickNoise;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = 1800;
+          bp.Q.value = 0.8;
+          const ng = ctx.createGain();
+          ng.gain.setValueAtTime(0.7, now);
+          ng.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          src.connect(bp);
+          bp.connect(ng);
+          ng.connect(out);
+          src.start(now);
+          src.stop(now + 0.05);
         } else {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(920, now);
-          osc.frequency.exponentialRampToValueAtTime(480, now + 0.035);
-          gain.gain.setValueAtTime(0.28, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1000, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.035);
+          g.gain.setValueAtTime(0.9, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          osc.connect(g);
+          g.connect(out);
+          osc.start(now);
+          osc.stop(now + 0.045);
         }
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.055);
       }
 
       function playWinSound() {
@@ -1652,6 +1697,9 @@
         const startTime = performance.now();
 
         let lastSliceIdx = getSliceIndexAtTop(startAngle).index;
+        // 最初の項目の始まりの線が針を通るたびに変わる数（項目が1つのときの音に使う）
+        const turnAt = (a) => Math.floor((a + Math.PI / 2) / TAU);
+        let lastTurn = turnAt(startAngle);
 
         function easeOutQuart(t) {
           return 1 - Math.pow(1 - t, 4);
@@ -1666,9 +1714,11 @@
           drawWheel();
 
           const currentSlice = getSliceIndexAtTop(currentAngle).index;
-          if (currentSlice !== lastSliceIdx) {
+          const currentTurn = turnAt(currentAngle);
+          if (currentSlice !== lastSliceIdx || currentTurn !== lastTurn) {
             playTickSound();
             lastSliceIdx = currentSlice;
+            lastTurn = currentTurn;
           }
 
           if (t < 1) {
