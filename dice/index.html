@@ -886,8 +886,10 @@
         params[idx].extra = (zRows.length - 1 - row) * ROW_GAP + rand(0, 0.05);
       });
 
-      // イカサマ中は、どれか1個だけ 4・5・6 のどれかが出る（見た目はほかと同じ）
+      // イカサマ中は、どれか1個だけ 4・5・6 のどれかが出る（見た目はほかと同じ）。
+      // イカサマは1回ふったら自動で切れる
       const loaded = cheat ? randInt(dice.length) : -1;
+      if (cheat) setCheat(false);
       dice.forEach((d, idx) => {
         d.value = idx === loaded ? loadedValue() : rollValue();
         d.yaw = randomYaw();
@@ -1131,13 +1133,14 @@
     });
     minusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length - 1, true); });
     // 「サイコロ × 数」を押すとイカサマのオン／オフ。オンの間は見本のサイコロの1の面を少し暗くする
-    // （開き直すとオフに戻る）
+    // （1回ふると自動でオフ。開き直したときもオフ）
     let cheat = false;
     const iconTop = document.getElementById('iconTop');
-    document.getElementById('count').addEventListener('click', () => {
-      cheat = !cheat;
-      iconTop.setAttribute('fill', cheat ? '#d4d4d4' : '#ffffff');
-    });
+    function setCheat(on) {
+      cheat = on;
+      iconTop.setAttribute('fill', on ? '#d4d4d4' : '#ffffff');
+    }
+    document.getElementById('count').addEventListener('click', () => setCheat(!cheat));
     plusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length + 1, true); });
     document.addEventListener('keydown', (e) => {
       if (e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
