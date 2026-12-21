@@ -643,74 +643,100 @@
 
     /* =========================================================
        ふる動き
-       テーブル → 手元（カメラの近く）へ持ち上げ → 投げる → 2回はねる
+       テーブル → 手元（カメラの近く）へ持ち上げ → 投げる → はねる（1〜2回）
        → 角で立ってから倒れる → 小さくゆれて止まる
+       はね方・傾き・ゆれ・転がる向きはサイコロごとにばらばら。
        ========================================================= */
-    // 着地するまでは並びを少し広げておき、はねながら最後の並びに寄せる（ぶつかり防止）
-    const SPREAD_1 = 1.45, SPREAD_2 = 1.4;
+    function throwParams(P0, delay, side) {
+      return {
+        P0,
+        delay,
+        dir: [side * DIAG, 0, -DIAG],     // 最後に転がる向き（斜め奥のどちらか）
+        flipped: false,
+        theta0: rand(0.15, 0.55),         // 最後に角で立ったときの傾き
+        H1: rand(0.55, 1.0),
+        H2: Math.random() < 0.35 ? 0 : rand(0.12, 0.34), // 0 なら、はねるのは1回だけ
+        L1: rand(0.9, 1.5),
+        L2: rand(0.3, 0.65),
+        rock: Math.random() < 0.25 ? 0 : rand(0.03, 0.09),
+        topple: rand(0, 0.05),
+        tumbleAxis: norm([rand(-1, 1), rand(-1, 1), rand(-1, 1)]),
+        wa: [rand(9, 13), rand(5, 7), rand(2.5, 4)],
+        wb: [rand(8, 13), rand(4, 6), rand(0, 2)],
+        v0: rand(-1.5, 1),
+        extra: 0,                          // ぶつからないように、空中にいる時間を延ばす分
+      };
+    }
 
-    function planThrow(d, P0, delay, common) {
+    const LIFT_T = 0.2;
+    const ROW_GAP = 0.13; // 奥の列から順に着地させる間隔（秒）
+
+    function buildThrow(d, p) {
+      const P0 = p.P0;
       const Cend = [d.slot[0], HALF, d.slot[1]];
-      const off = [d.slot[0], 0, d.slot[1]];
-      const dir = common.dir;              // 最後に転がる向き（全部そろえる）
+      const dir = p.dir;
       const rollAxis = cross(UP, dir);
-      const A = common.approach;
+      const A = norm([Cend[0] - P0[0], 0, Cend[2] - P0[2]]);
 
       // 最後に倒れる動き（後ろの辺を支点に、θ0 から 0 へ）
-      const theta0 = common.theta0;
+      const theta0 = p.theta0;
       const pivot = sub(sub(Cend, mul(dir, HALF)), mul(UP, HALF));
       const toppleAt = (th) => ({
         q: qMul(qAxis(rollAxis, -th), d.qEnd),
         pos: rotateAbout(Cend, pivot, qAxis(rollAxis, -th)),
       });
       const I3 = toppleAt(theta0).pos;
-      const I2 = sub(add(I3, mul(off, SPREAD_2 - 1)), mul(A, common.L2));
-      const I1 = sub(add(I3, mul(off, SPREAD_1 - 1)), mul(A, common.L2 + common.L1));
+      const I2 = p.H2 > 0 ? sub(I3, mul(A, p.L2)) : I3;
+      const I1 = sub(I2, mul(A, p.L1));
 
       // 空中でのくるくる回り（はねるたびに遅くなる）
-      const tumbleAxis = norm([rand(-1, 1), rand(-1, 1), rand(-1, 1)]);
-      const H1 = common.H1, H2 = common.H2;
-      const T1 = Math.sqrt((8 * H1) / GRAVITY), T2 = Math.sqrt((8 * H2) / GRAVITY);
-      const wa = [rand(9, 13), rand(5, 7), common.wa3];
-      const wb = [rand(8, 13), rand(5, 7.5), 0]; // 最後のはねでは、ばらばらの回転は止まっている
-      const orient = (ta, tb) => qMul(qAxis(rollAxis, -ta), qMul(qAxis(tumbleAxis, -tb), d.qEnd));
+      const H1 = p.H1, H2 = p.H2;
+      const T1 = Math.sqrt((8 * H1) / GRAVITY), T2 = H2 > 0 ? Math.sqrt((8 * H2) / GRAVITY) : 0;
+      const wa = p.wa, wb = p.wb;
+      const orient = (ta, tb) => qMul(qAxis(rollAxis, -ta), qMul(qAxis(p.tumbleAxis, -tb), d.qEnd));
+      const angles = (Tf) => [
+        [theta0 + wa[2] * T2 + wa[1] * T1 + wa[0] * Tf, theta0 + wa[2] * T2 + wa[1] * T1, theta0 + wa[2] * T2, theta0],
+        [wb[2] * T2 + wb[1] * T1 + wb[0] * Tf, wb[2] * T2 + wb[1] * T1, wb[2] * T2, 0],
+      ];
 
-      // どのサイコロも同時に着地するよう、空中にいる時間をそろえる
-      // （着地のあとは全部が同じ動きで倒れるので、隣どうしがぶつからない）
-      const TL = common.TL;
-      const Tf = common.tLand - delay - TL;
-      const ta = [theta0 + wa[2] * T2 + wa[1] * T1 + wa[0] * Tf, theta0 + wa[2] * T2 + wa[1] * T1, theta0 + wa[2] * T2, theta0];
-      const tb = [wb[2] * T2 + wb[1] * T1 + wb[0] * Tf, wb[2] * T2 + wb[1] * T1, wb[2] * T2, 0];
+      // 空中にいる時間：投げ上げる速さ v0 で決まる長さ ＋ ぶつからないための延長分
+      let Tf = 0.5;
+      for (let it = 0; it < 3; it++) {
+        const [a0, b0] = angles(Tf - p.extra);
+        const yl = P0[1] - lowOffset(orient(a0[0], b0[0]));
+        Tf = (p.v0 + Math.sqrt(p.v0 * p.v0 + 2 * GRAVITY * Math.max(0.1, yl))) / GRAVITY + p.extra;
+      }
+      const [ta, tb] = angles(Tf);
       const qStart = orient(ta[0], tb[0]);
       const yL0 = P0[1] - lowOffset(qStart);
-      const v0 = (0.5 * GRAVITY * Tf * Tf - yL0) / Tf;
+      const v0 = (0.5 * GRAVITY * Tf * Tf - yL0) / Tf; // ちょうど Tf で着地する投げ上げの速さ
 
-      const T3 = 0.2 + theta0 * 0.14;
-      const rockAng = common.rock;
-      const T4 = 0.16;
+      const T3 = 0.14 + theta0 * 0.2 + p.topple;
+      const rockAng = p.rock;
+      const T4 = rockAng > 0 ? 0.12 + rockAng * 0.7 : 0;
       const pivot2 = sub(add(Cend, mul(dir, HALF)), mul(UP, HALF));
 
       const q0 = d.q, pos0 = d.pos;
-      const t1 = TL, t2 = t1 + Tf, t3 = t2 + T1, t4 = t3 + T2, t5 = t4 + T3, t6 = t5 + T4;
+      const t1 = LIFT_T, t2 = t1 + Tf, t3 = t2 + T1, t4 = t3 + T2, t5 = t4 + T3, t6 = t5 + T4;
+      const events = [{ t: t2, s: 1.0 }, { t: t3, s: 0.6 }];
+      if (T2 > 0) events.push({ t: t4, s: 0.4 });
+      events.push({ t: t5, s: 0.36 });
+      if (T4 > 0) events.push({ t: t6 - 0.02, s: 0.12 });
 
       return {
-        delay,
+        delay: p.delay,
         end: t6,
-        events: [
-          { t: t2, s: 1.0 }, { t: t3, s: 0.65 }, { t: t4, s: 0.42 }, { t: t5, s: 0.38 }, { t: t6 - 0.02, s: 0.14 },
-        ].map((e) => Object.assign(e, { done: false })),
+        phases: [t1, t2, t3, t4, t5, t6],
+        events: events.map((e) => Object.assign(e, { done: false })),
         at(t) {
           if (t <= 0) return { q: q0, pos: pos0 };
           if (t < t1) {
             // まず真上に持ち上げてから手元へ。回り始めるのは隣から離れたあと
             const u = easeInOut(t / t1);
-            const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
-            const pos = [
-              a * pos0[0] + b * pos0[0] + c * P0[0],
-              a * pos0[1] + b * (pos0[1] + 2.4) + c * P0[1],
-              a * pos0[2] + b * pos0[2] + c * P0[2],
-            ];
-            return { q: qSlerp(q0, qStart, u * u), pos };
+            const g = 1 - (1 - u) * (1 - u) * (1 - u);           // 高さ：先に上がる
+            const h = easeInOut(Math.min(1, Math.max(0, (u - 0.25) / 0.75))); // 横：上がってから
+            const pos = [lerp(pos0[0], P0[0], h), lerp(pos0[1], P0[1], g), lerp(pos0[2], P0[2], h)];
+            return { q: qSlerp(q0, qStart, h), pos };
           }
           const air = (k, u, xzA, xzB, yLow) => {
             const q = orient(lerp(ta[k], ta[k + 1], u), lerp(tb[k], tb[k + 1], u));
@@ -736,6 +762,93 @@
       };
     }
 
+    /* ---- 2つのサイコロがめり込んでいるか（めり込みの深さ。0なら離れている） ---- */
+    function axesOf(q) { return [qRot(q, [1, 0, 0]), qRot(q, [0, 1, 0]), qRot(q, [0, 0, 1])]; }
+    function penetration(pa, A, pb, B) {
+      const T = sub(pb, pa);
+      if (dot(T, T) > 3) return 0; // 中心が √3 より離れていれば重ならない
+      const axes = A.concat(B);
+      for (const a of A) for (const b of B) {
+        const c = cross(a, b);
+        const l = Math.hypot(c[0], c[1], c[2]);
+        if (l > 1e-6) axes.push([c[0] / l, c[1] / l, c[2] / l]);
+      }
+      let pen = Infinity;
+      for (const L of axes) {
+        let r = 0;
+        for (const a of A) r += HALF * Math.abs(dot(a, L));
+        for (const b of B) r += HALF * Math.abs(dot(b, L));
+        pen = Math.min(pen, r - Math.abs(dot(T, L)));
+        if (pen <= 0) return 0;
+      }
+      return pen;
+    }
+
+    // 0: 持ち上げ・飛んでいる  1: はねている  2: 倒れる・ゆれる  3: 止まっている
+    function phaseOf(a, t) {
+      const lt = t - a.delay, ph = a.phases;
+      return lt < ph[1] ? 0 : lt < ph[3] ? 1 : lt < ph[5] ? 2 : 3;
+    }
+
+    // 投げる前に動きを先に計算し、ぶつかるところがないか調べる
+    const CHECK_DT = 0.01;
+    function sampleThrow(d) {
+      const a = d.anim;
+      const count = Math.ceil((a.delay + a.end) / CHECK_DT) + 1;
+      a.samples = [];
+      for (let m = 0; m <= count; m++) {
+        const r = a.at(m * CHECK_DT - a.delay);
+        a.samples.push({ pos: r.pos, A: axesOf(r.q) });
+      }
+    }
+    // 組ごとに、最初にめり込むステップを覚えておく（動きを変えたサイコロの組だけ計算し直す）
+    let pairHit = [];
+    function pairFirst(i, j) {
+      const si = dice[i].anim.samples, sj = dice[j].anim.samples;
+      const steps = Math.max(si.length, sj.length);
+      for (let m = 1; m < steps; m++) {
+        const a = si[Math.min(m, si.length - 1)], b = sj[Math.min(m, sj.length - 1)];
+        if (penetration(a.pos, a.A, b.pos, b.A) > 0.02) return m;
+      }
+      return Infinity;
+    }
+    function refreshPairs(k) {
+      for (let i = 0; i < dice.length; i++) {
+        for (let j = i + 1; j < dice.length; j++) {
+          if (k === undefined || i === k || j === k) pairHit[i * dice.length + j] = pairFirst(i, j);
+        }
+      }
+    }
+    function firstConflict() {
+      let best = null, bm = Infinity;
+      for (let i = 0; i < dice.length; i++) {
+        for (let j = i + 1; j < dice.length; j++) {
+          const m = pairHit[i * dice.length + j];
+          if (m < bm) { bm = m; best = { i, j, t: m * CHECK_DT }; }
+        }
+      }
+      return best;
+    }
+
+    const STOP_GAP = 0.05; // 止まる時刻どうしの最小の間（秒）
+    // 止まる時刻がほぼ同じものは、後のほうの倒れ方を少しゆっくりにしてずらす。変えたサイコロを返す
+    function staggerStops(params) {
+      const ends = dice.map((d, k) => ({ k, t: d.anim.delay + d.anim.end })).sort((a, b) => a.t - b.t);
+      const changed = [];
+      let prev = -Infinity;
+      for (const e of ends) {
+        const p = params[e.k];
+        if (e.t < prev + STOP_GAP && p.topple < 0.15) {
+          p.topple = Math.min(0.15, p.topple + prev + STOP_GAP - e.t + 0.005);
+          dice[e.k].anim = buildThrow(dice[e.k], p);
+          e.t = dice[e.k].anim.delay + dice[e.k].anim.end;
+          changed.push(e.k);
+        }
+        prev = e.t;
+      }
+      return changed;
+    }
+
     function roll() {
       if (rolling) return;
       ensureAudio();
@@ -750,50 +863,77 @@
       const slots = baseSlots(n);
       setupCamera();
 
-      // 今回の投げ方（全部のサイコロで共通）
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const dir = [side * DIAG, 0, -DIAG];
-      const common = {
-        dir,
-        approach: norm(add(mul(dir, 0.35), [0, 0, -1])),
-        theta0: rand(0.3, 0.55), // 傾きすぎると、斜め隣のサイコロと重なる
-        H1: rand(0.8, 0.95),
-        H2: rand(0.24, 0.32),
-        L1: rand(1.2, 1.5),
-        L2: rand(0.55, 0.7),
-        rock: rand(0.05, 0.09),
-        wa3: rand(2.5, 3.5),
-        TL: 0.2,
-        tLand: 0,
-      };
-
-      // 手元（カメラの近く）の持ち上げ位置。最後の並びを大きくした形にして、
-      // 手前に止まるサイコロほどカメラの近くから投げる（軌道が交わりにくい）
+      // 手元（カメラの近く）の持ち上げ位置。手前に止まるサイコロほどカメラの近くから、
+      // 奥に止まるサイコロから順に投げる
       const order = slots.map((s, i) => i).sort((a, b) => slots[a][0] - slots[b][0] || slots[a][1] - slots[b][1]);
       const zRows = [...new Set(slots.map((s) => Math.round(s[1] * 1000)))].sort((a, b) => b - a);
-      const starts = [], delays = [];
-      let fly = 0, maxDelay = 0;
-      order.forEach((idx, rank) => {
+      const params = [];
+      order.forEach((idx) => {
         const row = zRows.indexOf(Math.round(slots[idx][1] * 1000));
         const depth = 2.9 + 0.85 * row + rand(0, 0.15);
         const upOff = 1.8 + 1.45 * row + rand(-0.1, 0.15);
         const lateral = slots[idx][0] * 1.1 + (n > 1 ? (row % 2 - 0.5) * 0.5 : 0) + rand(-0.1, 0.1);
-        starts[idx] = add(add(add(eye, mul(camF, depth)), mul(camU, upOff)), mul(camR, lateral));
-        delays[idx] = rank * 0.03 + rand(0, 0.04);
-        maxDelay = Math.max(maxDelay, delays[idx]);
-        const y = starts[idx][1] - 0.7;
-        fly += (-1 + Math.sqrt(1 + 2 * GRAVITY * y)) / GRAVITY;
+        const P0 = add(add(add(eye, mul(camF, depth)), mul(camU, upOff)), mul(camR, lateral));
+        const delay = rand(0, 0.06);
+        // 最後に傾くのは外側（隣のいない側）へ。まん中は左右どちらでも
+        const x = slots[idx][0];
+        const side = x < -0.1 ? 1 : x > 0.1 ? -1 : Math.random() < 0.5 ? -1 : 1;
+        params[idx] = throwParams(P0, delay, side);
+        // 奥に止まるサイコロから先に着地させる（手前のものほど高く投げて、空中にいる時間を延ばす）
+        params[idx].extra = (zRows.length - 1 - row) * ROW_GAP + rand(0, 0.05);
       });
-      common.tLand = common.TL + maxDelay + fly / n;
 
-      order.forEach((idx) => {
-        const d = dice[idx];
+      dice.forEach((d, idx) => {
         d.value = rollValue();
         d.yaw = randomYaw();
         d.slot = slots[idx];
         d.qEnd = qMul(qAxis(UP, d.yaw), FACE_UP[d.value]);
-        d.anim = planThrow(d, starts[idx], delays[idx], common);
+        d.anim = buildThrow(d, params[idx]);
+        sampleThrow(d);
       });
+      pairHit = [];
+      refreshPairs();
+
+      // ぶつかる組があれば、その組の動きを変えて計算し直す。
+      // 止まる時刻がほぼ同じ組があれば、後のほうの倒れ方を少しゆっくりにしてずらす
+      for (let iter = 0; iter < 150; iter++) {
+        const c = firstConflict();
+        if (!c) {
+          const changed = staggerStops(params);
+          if (!changed.length) break;
+          for (const k of changed) sampleThrow(dice[k]);
+          for (const k of changed) refreshPairs(k);
+          continue;
+        }
+        const ph = [c.i, c.j].map((k) => phaseOf(dice[k].anim, c.t));
+        let ks;
+        if (ph[0] >= 2 && ph[1] >= 2) {
+          // どちらも床の上：倒れかけているほうを、反対側へ倒す／浅く傾ける
+          ks = [c.i, c.j].filter((k, m) => ph[m] === 2);
+          for (const k of ks) {
+            const p = params[k];
+            if (!p.flipped) { p.flipped = true; p.dir = [-p.dir[0], 0, p.dir[2]]; }
+            else { p.theta0 = Math.max(0.08, p.theta0 * 0.6); p.rock *= 0.5; }
+          }
+        } else {
+          // 片方が空中かはねている：手前に止まるほう（同じ列なら後から来るほう）を遅らせる
+          // 片方が持ち上げ中なら、もう片方を遅らせる
+          const zi = dice[c.i].slot[1], zj = dice[c.j].slot[1];
+          const li = dice[c.i].anim.delay + dice[c.i].anim.phases[1];
+          const lj = dice[c.j].anim.delay + dice[c.j].anim.phases[1];
+          const lifting = (k) => c.t < dice[k].anim.delay + LIFT_T + 0.05;
+          let k = Math.abs(zi - zj) > 0.01 ? (zi > zj ? c.i : c.j) : (li > lj ? c.i : c.j);
+          const o = k === c.i ? c.j : c.i;
+          // 持ち上げ中どうしなら、奥のほうを後から持ち上げる
+          if (lifting(k) && (lifting(o) || c.t < dice[o].anim.delay)) k = o;
+          const p = params[k];
+          if (lifting(k)) p.delay += 0.05;
+          else p.extra += 0.08;
+          ks = [k];
+        }
+        for (const k of ks) { dice[k].anim = buildThrow(dice[k], params[k]); sampleThrow(dice[k]); refreshPairs(k); }
+      }
+
       rollStart = performance.now();
       kick();
     }
