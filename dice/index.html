@@ -7,7 +7,7 @@
   <meta name="claude:search" content="画面をタップすると立体のサイコロが転がり、出た目の合計を表示するサイコロアプリ。サイコロの数は＋/−で1〜10個まで変えられる。広告なしで、電波がなくても動く。すごろくやボードゲームのサイコロ代わりに使える。" />
   <!-- ホーム画面にアプリとしてインストールするための設定 -->
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#4fbb4b" />
+  <meta name="theme-color" content="#49b84a" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -15,15 +15,16 @@
   <meta name="apple-mobile-web-app-title" content="サイコロ" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <style>
+    /* 画面の大きさの基準。スマホ縦向きなら 1u = 画面の幅の1% */
     :root {
-      --felt-top: #52bd4d;
-      --felt-mid: #3cb03f;
-      --felt-bottom: #1c9c29;
-      --bar: #4a4a4a;
-      --bar-edge: #5e5e5e;
-      --btn: #262626;
-      --btn-edge: #8a8a8a;
-      --bar-h: 68px;
+      --u: min(1vw, 0.507vh);
+      --felt-top: #49b84a;
+      --felt-bottom: #1da71e;
+      --bar: #535353;
+    }
+
+    @supports (height: 1dvh) {
+      :root { --u: min(1vw, 0.507dvh); }
     }
 
     * {
@@ -42,7 +43,7 @@
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
       background: var(--bar);
       color: #fff;
       -webkit-user-select: none;
@@ -63,7 +64,7 @@
       flex: 1;
       min-height: 0;
       overflow: hidden;
-      background: linear-gradient(180deg, var(--felt-top) 0%, var(--felt-mid) 45%, var(--felt-bottom) 100%);
+      background: linear-gradient(180deg, var(--felt-top) 0%, var(--felt-top) 24%, var(--felt-bottom) 86%, var(--felt-bottom) 100%);
       touch-action: manipulation;
       cursor: pointer;
     }
@@ -76,177 +77,150 @@
       display: block;
     }
 
-    /* 上の操作列（効果音の切り替え） */
-    .tools {
-      position: absolute;
-      top: calc(env(safe-area-inset-top) + 10px);
-      right: calc(env(safe-area-inset-right) + 12px);
-      display: flex;
-      gap: 8px;
-      z-index: 2;
-    }
-
-    .icon-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      padding: 0;
-      cursor: pointer;
-    }
-
-    .icon-btn svg {
-      width: 22px;
-      height: 22px;
-    }
-
-    .icon-btn .off { display: none; }
-    .icon-btn[aria-pressed="false"] .on { display: none; }
-    .icon-btn[aria-pressed="false"] .off { display: block; }
-    .icon-btn[aria-pressed="false"] { opacity: 0.7; }
-
     /* 合計の表示 */
     .total {
       position: absolute;
-      top: calc(env(safe-area-inset-top) + 66px);
+      top: 37%;
       left: 50%;
-      width: min(440px, calc(100% - 40px));
-      transform: translate(-50%, -6px) scale(0.98);
+      width: calc(81.7 * var(--u));
+      height: calc(12.5 * var(--u));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      padding: 0 calc(9 * var(--u)) 0 calc(5.6 * var(--u));
+      background: #ecf7ec;
+      color: #333;
+      border-radius: calc(2.4 * var(--u));
       opacity: 0;
-      transition: opacity 0.22s ease, transform 0.22s ease;
+      visibility: hidden;
+      transition: opacity 0.15s ease, visibility 0s linear 0.15s;
       pointer-events: none;
       z-index: 1;
-      background: rgba(238, 247, 238, 0.95);
-      color: #2b2f2b;
-      border-radius: 14px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-      padding: 8px 22px 9px;
     }
 
     .total.show {
       opacity: 1;
-      transform: translate(-50%, 0) scale(1);
-    }
-
-    .total-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      visibility: visible;
+      transition: opacity 0.15s ease;
     }
 
     .total-label {
-      font-size: 17px;
-      font-weight: 600;
-      letter-spacing: 0.16em;
+      height: calc(3.6 * var(--u));
+      width: auto;
+      flex: none;
     }
 
     .total-value {
-      font-size: 40px;
-      font-weight: 500;
-      line-height: 1.1;
+      margin-left: auto;
+      font-size: calc(8.8 * var(--u));
+      font-weight: 300;
+      line-height: 1;
       font-variant-numeric: tabular-nums;
-    }
-
-    .total-detail {
-      font-size: 14px;
-      color: #5d665d;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      margin-top: -2px;
-    }
-
-    .total-detail:empty { display: none; }
-
-    /* 最初だけ出す案内 */
-    .hint {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 34%;
-      margin: 0;
-      text-align: center;
-      font-size: 17px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      color: rgba(255, 255, 255, 0.95);
-      text-shadow: 0 1px 4px rgba(0, 60, 0, 0.45);
-      pointer-events: none;
-      animation: pulse 1.8s ease-in-out infinite;
-      transition: opacity 0.3s ease;
-    }
-
-    .hint.hide {
-      opacity: 0;
-      animation: none;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 0.95; }
-      50% { opacity: 0.45; }
     }
 
     /* 下の操作バー（サイコロの数） */
     .bar {
       flex: none;
-      height: calc(var(--bar-h) + env(safe-area-inset-bottom));
-      padding: 0 calc(env(safe-area-inset-right) + 16px) env(safe-area-inset-bottom) calc(env(safe-area-inset-left) + 16px);
+      position: relative;
+      height: calc(16 * var(--u) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
       background: var(--bar);
-      border-top: 2px solid var(--bar-edge);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(20px, 9vw, 56px);
+      border-top: 1px solid #989898;
+      box-shadow: 0 -1px 0 #2f2f2f;
+    }
+
+    .bar-inner {
+      position: relative;
+      width: calc(100 * var(--u));
+      height: calc(16 * var(--u));
+      margin: 0 auto;
     }
 
     .step {
-      width: 76px;
-      height: 42px;
-      border-radius: 10px;
-      border: 1.5px solid var(--btn-edge);
-      background: var(--btn);
-      color: #fff;
-      font-size: 26px;
-      line-height: 1;
+      position: absolute;
+      top: 50%;
+      width: calc(24 * var(--u));
+      height: calc(15 * var(--u));
+      margin-top: calc(-7.5 * var(--u));
+      padding: 0;
+      border: 0;
+      background: none;
       display: grid;
       place-items: center;
-      padding: 0;
       cursor: pointer;
       touch-action: manipulation;
-      transition: opacity 0.15s ease, transform 0.08s ease;
     }
 
-    .step:active:not(:disabled) {
+    #minus { left: calc(19.7 * var(--u) - 12 * var(--u)); }
+    #plus { left: calc(80.1 * var(--u) - 12 * var(--u)); }
+
+    .step svg {
+      width: calc(14.4 * var(--u));
+      height: calc(7.2 * var(--u));
+      overflow: visible;
+      transition: transform 0.08s ease;
+    }
+
+    .step .shape {
+      fill: #191919;
+      stroke: #0b0b0b;
+      stroke-width: 1;
+    }
+
+    .step .glyph {
+      stroke: #fff;
+      stroke-width: 1.3;
+      fill: none;
+    }
+
+    .step:active:not(:disabled) svg {
       transform: scale(0.94);
     }
 
     .step:disabled {
-      opacity: 0.35;
       cursor: default;
     }
 
+    .step:disabled .shape {
+      fill: #474747;
+      stroke: #3a3a3a;
+    }
+
+    .step:disabled .glyph {
+      stroke: #a3a3a3;
+    }
+
     .count {
+      position: absolute;
+      left: calc(33 * var(--u));
+      width: calc(34 * var(--u));
+      top: 0;
+      height: 100%;
       display: flex;
       align-items: center;
-      gap: 8px;
-      min-width: 96px;
       justify-content: center;
-      font-size: 26px;
       font-variant-numeric: tabular-nums;
     }
 
     .count svg {
-      width: 34px;
-      height: 34px;
+      width: calc(10.4 * var(--u));
+      height: calc(10.4 * var(--u));
+      margin: 0 calc(-1.3 * var(--u));
       flex: none;
     }
 
     .count .times {
-      font-size: 22px;
-      opacity: 0.9;
+      font-size: calc(7.6 * var(--u));
+      font-weight: 200;
+      margin: 0 calc(4 * var(--u)) 0 calc(3 * var(--u));
+      line-height: 1;
+    }
+
+    .count .num {
+      font-size: calc(7.6 * var(--u));
+      font-weight: 300;
+      line-height: 1;
+      min-width: calc(4.5 * var(--u));
     }
 
     .sr-only {
@@ -264,50 +238,52 @@
     <main class="stage" id="stage" aria-label="サイコロのテーブル。タップするとサイコロをふります">
       <canvas id="table"></canvas>
 
-      <div class="tools">
-        <button class="icon-btn" id="soundBtn" type="button" aria-label="効果音" aria-pressed="true">
-          <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
-            <path d="M16.5 8.5a5 5 0 0 1 0 7" />
-            <path d="M19 6a8.5 8.5 0 0 1 0 12" />
-          </svg>
-          <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
-            <path d="M17 9l5 6M22 9l-5 6" />
-          </svg>
-        </button>
-      </div>
-
       <div class="total" id="total">
-        <div class="total-row">
-          <span class="total-label">TOTAL</span>
-          <span class="total-value" id="totalValue">0</span>
-        </div>
-        <div class="total-detail" id="totalDetail"></div>
+        <svg class="total-label" viewBox="0 0 106 20" aria-label="TOTAL" role="img">
+          <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="miter">
+            <path d="M0 1.6 H16 M8 1.6 V20" />
+            <path d="M25.6 1.6 H36.9 Q39.9 1.6 39.9 4.6 V15.4 Q39.9 18.4 36.9 18.4 H25.6 Q22.6 18.4 22.6 15.4 V4.6 Q22.6 1.6 25.6 1.6 Z" />
+            <path d="M45 1.6 H61 M53 1.6 V20" />
+            <path d="M68.6 20 V7.4 L74.4 1.6 H83.4 V20 M68.6 11.4 H83.4" />
+            <path d="M91.6 0 V18.4 H106" />
+          </g>
+        </svg>
+        <span class="total-value" id="totalValue">0</span>
       </div>
 
-      <p class="hint" id="hint">画面をタップしてサイコロをふる</p>
       <p class="sr-only" id="announce" aria-live="polite"></p>
     </main>
 
     <footer class="bar">
-      <button class="step" id="minus" type="button" aria-label="サイコロを1個減らす">−</button>
-      <div class="count" aria-live="polite">
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M20 3 L35 11 L20 19 L5 11 Z" fill="#ffffff" />
-          <path d="M5 11 L20 19 L20 37 L5 29 Z" fill="#dcdcdc" />
-          <path d="M35 11 L20 19 L20 37 L35 29 Z" fill="#b9b9b9" />
-          <ellipse cx="20" cy="11" rx="3.6" ry="2" fill="#e0141e" />
-          <circle cx="10" cy="19" r="1.7" fill="#1c1c1c" />
-          <circle cx="15" cy="27" r="1.7" fill="#1c1c1c" />
-          <circle cx="25" cy="22" r="1.6" fill="#1c1c1c" />
-          <circle cx="27.5" cy="27" r="1.6" fill="#1c1c1c" />
-          <circle cx="30" cy="32" r="1.6" fill="#1c1c1c" />
-        </svg>
-        <span class="times">×</span>
-        <span id="countValue">1</span>
+      <div class="bar-inner">
+        <button class="step" id="minus" type="button" aria-label="サイコロを1個減らす">
+          <svg viewBox="0 0 52 26" aria-hidden="true">
+            <path class="shape" d="M9.5 0.5 H48.5 Q51.5 0.5 51.5 3.5 V22.5 Q51.5 25.5 48.5 25.5 H9.5 L0.8 14.2 Q0 13 0.8 11.8 Z" />
+            <path class="glyph" d="M21 13 H33" />
+          </svg>
+        </button>
+        <div class="count" aria-live="polite">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M20 4 L35 11.5 L20 19 L5 11.5 Z" fill="#ffffff" />
+            <path d="M5 11.5 L20 19 L20 37 L5 29.5 Z" fill="#e0e0e0" />
+            <path d="M35 11.5 L20 19 L20 37 L35 29.5 Z" fill="#cbcbcb" />
+            <ellipse cx="20" cy="11.5" rx="3.8" ry="2.1" fill="#f10000" />
+            <ellipse cx="10" cy="20" rx="1.6" ry="2.1" fill="#000" />
+            <ellipse cx="15" cy="28.5" rx="1.6" ry="2.1" fill="#000" />
+            <ellipse cx="24.5" cy="29.5" rx="1.6" ry="2.1" fill="#000" />
+            <ellipse cx="27.5" cy="24.2" rx="1.6" ry="2.1" fill="#000" />
+            <ellipse cx="30.5" cy="19" rx="1.6" ry="2.1" fill="#000" />
+          </svg>
+          <span class="times">×</span>
+          <span class="num" id="countValue">1</span>
+        </div>
+        <button class="step" id="plus" type="button" aria-label="サイコロを1個増やす">
+          <svg viewBox="0 0 52 26" aria-hidden="true">
+            <path class="shape" d="M42.5 0.5 H3.5 Q0.5 0.5 0.5 3.5 V22.5 Q0.5 25.5 3.5 25.5 H42.5 L51.2 14.2 Q52 13 51.2 11.8 Z" />
+            <path class="glyph" d="M19.5 13 H31.5 M25.5 7 V19" />
+          </svg>
+        </button>
       </div>
-      <button class="step" id="plus" type="button" aria-label="サイコロを1個増やす">＋</button>
     </footer>
   </div>
 
@@ -320,13 +296,15 @@
     const MIN_DICE = 1;
     const MAX_DICE = 10;
     const HALF = 0.5;            // サイコロの一辺の半分（一辺 = 1）
-    const SPACING = 1.5;         // 並べるときの間隔
+    const DIAG = Math.SQRT1_2;   // 45度回したときの、中心から角までの横の長さ
+    const COL = 1.02;            // 並べるときの横の間隔
+    const ROW = 0.72;            // 並べるときの奥行きの間隔
     const GRAVITY = 50;          // 落ちる速さ（見た目の調整用）
-    const CAM_ELEV = 38 * Math.PI / 180; // テーブルを見下ろす角度
+    const CAM_ELEV = 35 * Math.PI / 180; // テーブルを見下ろす角度
     const BASE_DIST = 10;        // カメラの基本距離
-    const LIGHT = norm([-0.5, 1.2, 0.6]); // 光の来る向き（左上手前）
+    const DIE_U = 17.6;          // サイコロの一辺の大きさ（u）
+    const BOTTOM_U = 13.1;       // いちばん手前のサイコロの下端から、下のバーまでのすき間（u）
     const STORE_COUNT = 'dice-count';
-    const STORE_SOUND = 'dice-sound';
 
     /* =========================================================
        ベクトル・回転の計算
@@ -398,12 +376,13 @@
       const r12 = 2 * (y * z - w * x);
       return HALF * (Math.abs(r10) + Math.abs(r11) + Math.abs(r12));
     }
-    // 点 p を、pivot を通る軸 axis のまわりに回す
+    // 点 p を、pivot を中心に q だけ回す
     function rotateAbout(p, pivot, q) { return add(pivot, qRot(q, sub(p, pivot))); }
 
     /* =========================================================
        サイコロの目
        1の裏が6、2の裏が5、3の裏が4。
+       1を上にして手前の左に2、右に3が見える向きが基本。
        ========================================================= */
     const FACES = [
       { value: 1, n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] },
@@ -415,8 +394,9 @@
     ];
     const FACE_UP = {};
     FACES.forEach((f) => { FACE_UP[f.value] = qFromTo(f.n, UP); });
+    const BASE_YAW = -Math.PI / 4;
 
-    const P = 0.52;
+    const P = 0.55;
     const PIPS = {
       1: [[0, 0]],
       2: [[-P, -P], [P, P]],
@@ -425,25 +405,12 @@
       5: [[-P, -P], [P, -P], [0, 0], [-P, P], [P, P]],
       6: [[-P, -P], [-P, 0], [-P, P], [P, -P], [P, 0], [P, P]],
     };
-    const PIP_R = 0.16;
-    const ONE_R = 0.27;
-
-    // 面の輪郭（角を丸めた四角）。面の座標は -1〜1
-    const FACE_OUTLINE = (() => {
-      const k = 0.92, rc = 0.2, steps = 5, pts = [];
-      const corners = [[k - rc, k - rc, 0], [-(k - rc), k - rc, 90], [-(k - rc), -(k - rc), 180], [k - rc, -(k - rc), 270]];
-      for (const [cx, cy, a0] of corners) {
-        for (let i = 0; i <= steps; i++) {
-          const a = (a0 + (90 * i) / steps) * Math.PI / 180;
-          pts.push([cx + rc * Math.cos(a), cy + rc * Math.sin(a)]);
-        }
-      }
-      return pts;
-    })();
+    const PIP_R = 0.245;
+    const ONE_R = 0.31;
     const CIRCLE = (() => {
       const pts = [];
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
         pts.push([Math.cos(a), Math.sin(a)]);
       }
       return pts;
@@ -461,69 +428,40 @@
       }
       return 1 + Math.floor(Math.random() * 6);
     }
+    // 止まったときは、いつも斜め45度の向き（どの面が手前に来るかだけ変わる）
+    function randomYaw() {
+      return BASE_YAW + Math.floor(Math.random() * 4) * (Math.PI / 2);
+    }
 
     /* =========================================================
-       並べ方
+       並べ方（横 COL・奥行き ROW の格子。数字は [列, 行]、行は大きいほど手前）
        ========================================================= */
-    const S3 = Math.sqrt(3) / 2;
     const LAYOUTS = {
       1: [[0, 0]],
-      2: [[-0.5, 0], [0.5, 0]],
-      3: [[-0.5, -S3 / 2], [0.5, -S3 / 2], [0, S3 / 2]],
-      4: [[0, -S3], [-0.5, 0], [0.5, 0], [0, S3]],
-      5: [[-0.5, -S3], [0.5, -S3], [0, 0], [-0.5, S3], [0.5, S3]],
-      6: [[-1, -S3], [0, -S3], [1, -S3], [-0.5, 0], [0.5, 0], [0, S3]],
-      7: [[-0.5, -S3], [0.5, -S3], [-1, 0], [0, 0], [1, 0], [-0.5, S3], [0.5, S3]],
-      8: [[-1, -S3], [0, -S3], [1, -S3], [-0.5, 0], [0.5, 0], [-1, S3], [0, S3], [1, S3]],
-      9: [[-0.5, -S3], [0.5, -S3], [-1, 0], [0, 0], [1, 0], [-1.5, S3], [-0.5, S3], [0.5, S3], [1.5, S3]],
-      10: [[0, -2 * S3], [-0.5, -S3], [0.5, -S3], [-1, 0], [0, 0], [1, 0], [-1.5, S3], [-0.5, S3], [0.5, S3], [1.5, S3]],
+      2: [[0, 0], [0, 2]],
+      3: [[-1, 0], [1, 0], [0, 1]],
+      4: [[0, 0], [-1, 1], [1, 1], [0, 2]],
+      5: [[-1, 0], [1, 0], [0, 1], [-1, 2], [1, 2]],
+      6: [[-2, 0], [0, 0], [2, 0], [-1, 1], [1, 1], [0, 2]],
+      7: [[-1, 0], [1, 0], [-2, 1], [0, 1], [2, 1], [-1, 2], [1, 2]],
+      8: [[-2, 0], [0, 0], [2, 0], [-1, 1], [1, 1], [-2, 2], [0, 2], [2, 2]],
+      9: [[-1, 0], [1, 0], [-2, 1], [0, 1], [2, 1], [-3, 2], [-1, 2], [1, 2], [3, 2]],
+      10: [[0, 0], [-1, 1], [1, 1], [-2, 2], [0, 2], [2, 2], [-3, 3], [-1, 3], [1, 3], [3, 3]],
     };
     function baseSlots(n) {
-      const pts = LAYOUTS[n].map(([x, z]) => [x * SPACING, z * SPACING]);
-      const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      const pts = LAYOUTS[n].map(([c, r]) => [c * COL, r * ROW]);
+      const zs = pts.map((p) => p[1]);
+      const cz = (Math.min(...zs) + Math.max(...zs)) / 2;
       return pts.map(([x, z]) => [x, z - cz]);
     }
-
-    // 上から見た四角どうしが重なっていないか（分離軸で判定）
-    function squaresOverlap(a, b, margin) {
-      const axes = [];
-      for (const s of [a, b]) {
-        axes.push([Math.cos(s.yaw), -Math.sin(s.yaw)]);
-        axes.push([Math.sin(s.yaw), Math.cos(s.yaw)]);
+    function clusterExtents(n) {
+      let xMax = 0, zMin = Infinity, zMax = -Infinity;
+      for (const [x, z] of baseSlots(n)) {
+        xMax = Math.max(xMax, Math.abs(x));
+        zMin = Math.min(zMin, z);
+        zMax = Math.max(zMax, z);
       }
-      const r = HALF + margin / 2;
-      for (const ax of axes) {
-        const proj = (s) => {
-          const c = s.x * ax[0] + s.z * ax[1];
-          const e1 = Math.abs(Math.cos(s.yaw) * ax[0] - Math.sin(s.yaw) * ax[1]) * r;
-          const e2 = Math.abs(Math.sin(s.yaw) * ax[0] + Math.cos(s.yaw) * ax[1]) * r;
-          return [c - e1 - e2, c + e1 + e2];
-        };
-        const pa = proj(a), pb = proj(b);
-        if (pa[1] < pb[0] || pb[1] < pa[0]) return false;
-      }
-      return true;
-    }
-
-    // ふったあとに止まる位置と向き（少しだけばらつかせる）
-    function scatterSlots(n) {
-      const base = baseSlots(n);
-      const placed = [];
-      for (let i = 0; i < n; i++) {
-        let cand = null;
-        for (let tries = 0; tries < 30; tries++) {
-          const jit = tries < 25 ? 0.14 : 0;
-          const c = {
-            x: base[i][0] + rand(-jit, jit),
-            z: base[i][1] + rand(-jit, jit),
-            yaw: Math.PI / 4 + rand(-0.42, 0.42),
-          };
-          if (placed.every((p) => !squaresOverlap(p, c, 0.08))) { cand = c; break; }
-        }
-        if (!cand) cand = { x: base[i][0], z: base[i][1], yaw: Math.PI / 4 };
-        placed.push(cand);
-      }
-      return placed;
+      return { xMax: xMax + DIAG, zFront: zMax + DIAG, zBack: zMin - DIAG };
     }
 
     /* =========================================================
@@ -532,6 +470,8 @@
     let dice = [];
     let rolling = false;
     let rollStart = 0;
+    let sceneAlpha = 1;   // 数を変えたときに、全体をふわっと出すための透明度
+    let fadeStart = 0;
 
     function restPose(d) {
       d.qEnd = qMul(qAxis(UP, d.yaw), FACE_UP[d.value]);
@@ -539,16 +479,8 @@
       d.pos = [d.slot[0], HALF, d.slot[1]];
     }
 
-    function makeDie(slot) {
-      const d = {
-        value: 1,
-        yaw: Math.PI / 4,
-        slot: slot.slice(),
-        alpha: 1,
-        anim: null,
-        fade: null,
-        move: null,
-      };
+    function makeDie(slot, value, yaw) {
+      const d = { value, yaw, slot: slot.slice(), anim: null };
       restPose(d);
       return d;
     }
@@ -558,54 +490,63 @@
        ========================================================= */
     const canvas = document.getElementById('table');
     const ctx = canvas.getContext('2d');
+    const layer = document.createElement('canvas');
+    const lctx = layer.getContext('2d');
     const stage = document.getElementById('stage');
-    let W = 0, H = 0, dpr = 1;
-    let focal = 1, cx = 0, cy = 0, areaH = 1;
+    const totalEl = document.getElementById('total');
+    let W = 0, H = 0, dpr = 1, U = 3.6;
+    let focal = 1, cx = 0, cy = 0;
     let camDist = BASE_DIST, camTarget = BASE_DIST;
     let eye = [0, 0, 0];
     const camF = [0, -Math.sin(CAM_ELEV), -Math.cos(CAM_ELEV)];
     const camU = [0, Math.cos(CAM_ELEV), -Math.sin(CAM_ELEV)];
     const camR = [1, 0, 0];
 
+    function computeUnit() {
+      U = Math.min(window.innerWidth, window.innerHeight * 0.507) / 100;
+    }
+
+    // 並んだサイコロが、横幅と「合計の表示の下〜バーの上」に収まるカメラの距離
     function fitDistance(n) {
-      const slots = baseSlots(n);
-      let rx = 0, rz = 0;
-      for (const [x, z] of slots) { rx = Math.max(rx, Math.abs(x)); rz = Math.max(rz, Math.abs(z)); }
-      rx += 0.85; rz += 0.85;
-      const needW = (focal * rx) / (0.44 * W);
-      const needH = (focal * (rz * Math.sin(CAM_ELEV) + 0.9)) / (0.42 * areaH);
+      const e = clusterExtents(n);
+      const needW = (focal * e.xMax) / (0.46 * W);
+      const top = totalEl.offsetTop + totalEl.offsetHeight + 4 * U;
+      const avail = Math.max(40, H - BOTTOM_U * U - top);
+      const hW = Math.cos(CAM_ELEV) + (e.zFront - e.zBack) * Math.sin(CAM_ELEV);
+      const needH = (focal * hW * 1.08) / avail;
       return Math.max(BASE_DIST, needW, needH);
     }
 
     function setupCamera() {
-      // 合計の表示と重ならないよう、その下の部分にサイコロを置く
-      const top = Math.min(H * 0.45, totalEl.offsetTop + 90);
-      areaH = Math.max(60, H - top - 10);
-      const unit = Math.min(W, areaH * 1.1);
-      focal = unit * 2.3;
+      focal = DIE_U * U * BASE_DIST;
       cx = W / 2;
-      cy = top + areaH * 0.56;
       eye = [0, camDist * Math.sin(CAM_ELEV), camDist * Math.cos(CAM_ELEV)];
+      // いちばん手前の角が、下のバーから一定の高さに来るようにする
+      cy = 0;
+      const front = project([0, 0, clusterExtents(dice.length || 1).zFront]);
+      cy = H - BOTTOM_U * U - front[1];
     }
 
     function toCam(p) {
       const d = sub(p, eye);
       return [dot(d, camR), dot(d, camU), dot(d, camF)];
     }
-    function project(p) {
-      const c = toCam(p);
+    function projCam(c) {
       const z = Math.max(c[2], 0.05);
-      return [cx + (focal * c[0]) / z, cy - (focal * c[1]) / z, c[2]];
+      return [cx + (focal * c[0]) / z, cy - (focal * c[1]) / z];
     }
+    function project(p) { return projCam(toCam(p)); }
 
     /* =========================================================
-       描く
+       描く（角はとがったまま、影はつけない）
        ========================================================= */
     function shade(n) {
-      return Math.min(1.02, 0.72 + 0.33 * Math.max(0, dot(n, LIGHT)));
+      // 上の面は真っ白、横の面は明るい灰色
+      return Math.max(0.5, Math.min(1, 0.77 + 0.23 * n[1] + 0.02 * n[0]));
     }
-    function rgb(r, g, b) {
-      return 'rgb(' + Math.round(Math.min(255, r)) + ',' + Math.round(Math.min(255, g)) + ',' + Math.round(Math.min(255, b)) + ')';
+    function gray(b) {
+      const v = Math.round(255 * b);
+      return 'rgb(' + v + ',' + v + ',' + v + ')';
     }
 
     function convexHull(pts) {
@@ -626,42 +567,23 @@
       return lower.concat(upper);
     }
 
-    function pathFrom(pts) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
+    function pathFrom(g, pts) {
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+      g.closePath();
     }
 
-    function drawShadow(d) {
-      const height = Math.max(0, d.pos[1] - HALF);
-      const r = 0.68 + 0.3 * height;
-      const a = (0.3 / (1 + 0.8 * height)) * d.alpha;
-      if (a < 0.01) return;
-      const off = height * 0.35;
-      const c = [d.pos[0] + 0.42 * off, 0, d.pos[2] - 0.5 * off];
-      if (toCam(c)[2] < 0.5) return;
-      const pc = project(c), px = project(add(c, [r, 0, 0])), pz = project(add(c, [0, 0, r]));
-      ctx.save();
-      ctx.setTransform(dpr * (px[0] - pc[0]), dpr * (px[1] - pc[1]), dpr * (pz[0] - pc[0]), dpr * (pz[1] - pc[1]), dpr * pc[0], dpr * pc[1]);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, 'rgba(0,40,0,' + a + ')');
-      g.addColorStop(0.55, 'rgba(0,40,0,' + a * 0.55 + ')');
-      g.addColorStop(1, 'rgba(0,40,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawDie(d) {
-      // カメラのすぐ近く・後ろにある角があれば描かない
+    function drawDie(g, d) {
+      // 8つの角。カメラのすぐ近く・後ろにある角があれば描かない
+      const corners = [];
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-        if (toCam(add(d.pos, qRot(d.q, [sx * HALF, sy * HALF, sz * HALF])))[2] < 0.3) return;
+        const c = toCam(add(d.pos, qRot(d.q, [sx * HALF, sy * HALF, sz * HALF])));
+        if (c[2] < 0.3) return;
+        corners.push(projCam(c));
       }
       const faces = [];
-      const hullPts = [];
+      let darkest = 1;
       for (const f of FACES) {
         const n = qRot(d.q, f.n);
         const fc = add(d.pos, mul(n, HALF));
@@ -669,46 +591,54 @@
         const u = mul(qRot(d.q, f.u), HALF);
         const v = mul(qRot(d.q, f.v), HALF);
         const at = (s, t) => project(add(fc, add(mul(u, s), mul(v, t))));
-        const outline = FACE_OUTLINE.map(([s, t]) => at(s, t));
-        hullPts.push(...outline);
-        faces.push({ f, n, at, outline, b: shade(n) });
+        const b = shade(n);
+        darkest = Math.min(darkest, b);
+        faces.push({ f, at, b });
       }
       if (!faces.length) return;
 
-      ctx.globalAlpha = d.alpha;
-      // 角の丸み（面と面のあいだ）
-      let bMin = 2, bMax = 0;
-      for (const fc of faces) { bMin = Math.min(bMin, fc.b); bMax = Math.max(bMax, fc.b); }
-      const be = ((bMin + bMax) / 2) * 0.9;
-      ctx.fillStyle = rgb(250 * be, 250 * be, 246 * be);
-      pathFrom(convexHull(hullPts));
-      ctx.fill();
+      // 輪郭を先に塗っておくと、面と面のつなぎ目にすき間が見えない
+      g.fillStyle = gray(darkest);
+      pathFrom(g, convexHull(corners));
+      g.fill();
 
       for (const fc of faces) {
-        const b = fc.b;
-        ctx.fillStyle = rgb(252 * b, 252 * b, 248 * b);
-        pathFrom(fc.outline);
-        ctx.fill();
+        g.fillStyle = gray(fc.b);
+        pathFrom(g, [fc.at(-1, -1), fc.at(1, -1), fc.at(1, 1), fc.at(-1, 1)]);
+        g.fill();
 
         const isOne = fc.f.value === 1;
         const r = isOne ? ONE_R : PIP_R;
-        ctx.fillStyle = isOne ? rgb(228 * b, 18 * b, 30 * b) : rgb(30 * b, 30 * b, 32 * b);
+        g.fillStyle = isOne ? '#f10000' : '#030102';
         for (const [ps, pt] of PIPS[fc.f.value]) {
-          const pts = CIRCLE.map(([c, s]) => fc.at(ps + r * c, pt + r * s));
-          pathFrom(pts);
-          ctx.fill();
+          pathFrom(g, CIRCLE.map(([c, s]) => fc.at(ps + r * c, pt + r * s)));
+          g.fill();
         }
       }
-      ctx.globalAlpha = 1;
     }
 
     function draw() {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
       setupCamera();
-      for (const d of dice) drawShadow(d);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       const order = dice.map((d) => ({ d, z: toCam(d.pos)[2] })).sort((a, b) => b.z - a.z);
-      for (const o of order) drawDie(o.d);
+      if (sceneAlpha >= 1) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const o of order) drawDie(ctx, o.d);
+        return;
+      }
+      // 半透明のときは、いったん別の紙に描いてからまとめて薄くする
+      if (layer.width !== canvas.width || layer.height !== canvas.height) {
+        layer.width = canvas.width;
+        layer.height = canvas.height;
+      }
+      lctx.setTransform(1, 0, 0, 1, 0, 0);
+      lctx.clearRect(0, 0, layer.width, layer.height);
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const o of order) drawDie(lctx, o.d);
+      ctx.globalAlpha = sceneAlpha;
+      ctx.drawImage(layer, 0, 0);
+      ctx.globalAlpha = 1;
     }
 
     /* =========================================================
@@ -716,67 +646,47 @@
        テーブル → 手元（カメラの近く）へ持ち上げ → 投げる → 2回はねる
        → 角で立ってから倒れる → 小さくゆれて止まる
        ========================================================= */
-    function planThrow(d, rank, n, delay) {
-      const ax = Math.PI / 2;
+    // 着地するまでは並びを少し広げておき、はねながら最後の並びに寄せる（ぶつかり防止）
+    const SPREAD_1 = 1.45, SPREAD_2 = 1.4;
+
+    function planThrow(d, P0, delay, common) {
       const Cend = [d.slot[0], HALF, d.slot[1]];
-
-      // 投げ始める位置（カメラの近く、画面の上のほう）
-      const spread = n > 1 ? (rank - (n - 1) / 2) * Math.min(0.9, 2.6 / (n - 1)) : 0;
-      const depth = rand(2.7, 3.4);
-      const P0 = add(add(add(eye, mul(camF, depth)), mul(camU, rand(0.9, 1.4))), mul(camR, spread + rand(-0.25, 0.25)));
-
-      // 進む向きに近い面の向きで転がる
-      const A = norm([Cend[0] - P0[0], 0, Cend[2] - P0[2]]);
-      let dir = null, best = -2;
-      for (let k = 0; k < 4; k++) {
-        const a = d.yaw + k * ax;
-        const v = [Math.cos(a), 0, -Math.sin(a)];
-        const s = dot(v, A);
-        if (s > best) { best = s; dir = v; }
-      }
+      const off = [d.slot[0], 0, d.slot[1]];
+      const dir = common.dir;              // 最後に転がる向き（全部そろえる）
       const rollAxis = cross(UP, dir);
+      const A = common.approach;
 
       // 最後に倒れる動き（後ろの辺を支点に、θ0 から 0 へ）
-      const theta0 = rand(0.3, 0.8);
+      const theta0 = common.theta0;
       const pivot = sub(sub(Cend, mul(dir, HALF)), mul(UP, HALF));
       const toppleAt = (th) => ({
         q: qMul(qAxis(rollAxis, -th), d.qEnd),
         pos: rotateAbout(Cend, pivot, qAxis(rollAxis, -th)),
       });
       const I3 = toppleAt(theta0).pos;
-      const mid = norm(add(A, dir));
-      const I2 = sub(I3, mul(mid, rand(0.5, 0.75)));
-      const I1 = sub(I2, mul(A, rand(1.2, 1.6)));
+      const I2 = sub(add(I3, mul(off, SPREAD_2 - 1)), mul(A, common.L2));
+      const I1 = sub(add(I3, mul(off, SPREAD_1 - 1)), mul(A, common.L2 + common.L1));
 
       // 空中でのくるくる回り（はねるたびに遅くなる）
       const tumbleAxis = norm([rand(-1, 1), rand(-1, 1), rand(-1, 1)]);
-      const H1 = rand(0.75, 1.0), H2 = rand(0.22, 0.34);
+      const H1 = common.H1, H2 = common.H2;
       const T1 = Math.sqrt((8 * H1) / GRAVITY), T2 = Math.sqrt((8 * H2) / GRAVITY);
-      const wa = [rand(9, 13), rand(5, 7), rand(3, 4.5)];
-      const wb = [rand(8, 13), rand(4, 6), rand(2, 3.5)];
+      const wa = [rand(9, 13), rand(5, 7), common.wa3];
+      const wb = [rand(8, 13), rand(5, 7.5), 0]; // 最後のはねでは、ばらばらの回転は止まっている
       const orient = (ta, tb) => qMul(qAxis(rollAxis, -ta), qMul(qAxis(tumbleAxis, -tb), d.qEnd));
 
-      const v0 = rand(-1, 1.5);
-      // 空中にいる時間は持ち上げ後の高さで決まるので、先に向きを決めて高さを出す
-      let Tf = 0.5;
-      let qStart = null, yL0 = 0;
-      for (let it = 0; it < 3; it++) {
-        const taStart = theta0 + wa[2] * T2 + wa[1] * T1 + wa[0] * Tf;
-        const tbStart = wb[2] * T2 + wb[1] * T1 + wb[0] * Tf;
-        qStart = orient(taStart, tbStart);
-        yL0 = P0[1] - lowOffset(qStart);
-        Tf = (v0 + Math.sqrt(v0 * v0 + 2 * GRAVITY * yL0)) / GRAVITY;
-      }
+      // どのサイコロも同時に着地するよう、空中にいる時間をそろえる
+      // （着地のあとは全部が同じ動きで倒れるので、隣どうしがぶつからない）
+      const TL = common.TL;
+      const Tf = common.tLand - delay - TL;
       const ta = [theta0 + wa[2] * T2 + wa[1] * T1 + wa[0] * Tf, theta0 + wa[2] * T2 + wa[1] * T1, theta0 + wa[2] * T2, theta0];
       const tb = [wb[2] * T2 + wb[1] * T1 + wb[0] * Tf, wb[2] * T2 + wb[1] * T1, wb[2] * T2, 0];
-      qStart = orient(ta[0], tb[0]);
-      yL0 = P0[1] - lowOffset(qStart);
-      // 残ったわずかなずれは、落ちる途中でならして着地をぴったり合わせる
-      const resid = yL0 + v0 * Tf - 0.5 * GRAVITY * Tf * Tf;
+      const qStart = orient(ta[0], tb[0]);
+      const yL0 = P0[1] - lowOffset(qStart);
+      const v0 = (0.5 * GRAVITY * Tf * Tf - yL0) / Tf;
 
-      const TL = 0.2;
       const T3 = 0.2 + theta0 * 0.14;
-      const rockAng = rand(0.05, 0.1);
+      const rockAng = common.rock;
       const T4 = 0.16;
       const pivot2 = sub(add(Cend, mul(dir, HALF)), mul(UP, HALF));
 
@@ -792,8 +702,15 @@
         at(t) {
           if (t <= 0) return { q: q0, pos: pos0 };
           if (t < t1) {
+            // まず真上に持ち上げてから手元へ。回り始めるのは隣から離れたあと
             const u = easeInOut(t / t1);
-            return { q: qSlerp(q0, qStart, u), pos: lerp3(pos0, P0, u) };
+            const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+            const pos = [
+              a * pos0[0] + b * pos0[0] + c * P0[0],
+              a * pos0[1] + b * (pos0[1] + 2.4) + c * P0[1],
+              a * pos0[2] + b * pos0[2] + c * P0[2],
+            ];
+            return { q: qSlerp(q0, qStart, u * u), pos };
           }
           const air = (k, u, xzA, xzB, yLow) => {
             const q = orient(lerp(ta[k], ta[k + 1], u), lerp(tb[k], tb[k + 1], u));
@@ -801,7 +718,7 @@
           };
           if (t < t2) {
             const s = t - t1;
-            return air(0, s / Tf, P0, I1, Math.max(0, yL0 + v0 * s - 0.5 * GRAVITY * s * s - resid * (s / Tf)));
+            return air(0, s / Tf, P0, I1, Math.max(0, yL0 + v0 * s - 0.5 * GRAVITY * s * s));
           }
           if (t < t3) { const u = (t - t2) / T1; return air(1, u, I1, I2, 4 * H1 * u * (1 - u)); }
           if (t < t4) { const u = (t - t3) / T2; return air(2, u, I2, I3, 4 * H2 * u * (1 - u)); }
@@ -822,60 +739,83 @@
     function roll() {
       if (rolling) return;
       ensureAudio();
-      // 数を変えた直後の動きが残っていれば、終わった形にしてからふる
-      for (const d of dice) {
-        if (d.move) { d.pos = d.move.to; d.move = null; }
-        if (d.fade) { d.fade = null; d.alpha = 1; d.pos = [d.slot[0], HALF, d.slot[1]]; }
-      }
+      // 数を変えた直後のうす表示が残っていれば、終わった形にしてからふる
+      sceneAlpha = 1;
+      camDist = camTarget;
       rolling = true;
-      hintEl.classList.add('hide');
       hideTotal();
       setButtons();
 
       const n = dice.length;
-      const slots = scatterSlots(n);
-      // 左にある的から順に左側から投げると、軌道が交わりにくい
-      const order = slots.map((s, i) => i).sort((a, b) => slots[a].x - slots[b].x);
-      const delays = order.map((_, k) => k * 0.045 + rand(0, 0.06));
+      const slots = baseSlots(n);
       setupCamera();
+
+      // 今回の投げ方（全部のサイコロで共通）
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const dir = [side * DIAG, 0, -DIAG];
+      const common = {
+        dir,
+        approach: norm(add(mul(dir, 0.35), [0, 0, -1])),
+        theta0: rand(0.3, 0.55), // 傾きすぎると、斜め隣のサイコロと重なる
+        H1: rand(0.8, 0.95),
+        H2: rand(0.24, 0.32),
+        L1: rand(1.2, 1.5),
+        L2: rand(0.55, 0.7),
+        rock: rand(0.05, 0.09),
+        wa3: rand(2.5, 3.5),
+        TL: 0.2,
+        tLand: 0,
+      };
+
+      // 手元（カメラの近く）の持ち上げ位置。最後の並びを大きくした形にして、
+      // 手前に止まるサイコロほどカメラの近くから投げる（軌道が交わりにくい）
+      const order = slots.map((s, i) => i).sort((a, b) => slots[a][0] - slots[b][0] || slots[a][1] - slots[b][1]);
+      const zRows = [...new Set(slots.map((s) => Math.round(s[1] * 1000)))].sort((a, b) => b - a);
+      const starts = [], delays = [];
+      let fly = 0, maxDelay = 0;
       order.forEach((idx, rank) => {
+        const row = zRows.indexOf(Math.round(slots[idx][1] * 1000));
+        const depth = 2.9 + 0.85 * row + rand(0, 0.15);
+        const upOff = 1.8 + 1.45 * row + rand(-0.1, 0.15);
+        const lateral = slots[idx][0] * 1.1 + (n > 1 ? (row % 2 - 0.5) * 0.5 : 0) + rand(-0.1, 0.1);
+        starts[idx] = add(add(add(eye, mul(camF, depth)), mul(camU, upOff)), mul(camR, lateral));
+        delays[idx] = rank * 0.03 + rand(0, 0.04);
+        maxDelay = Math.max(maxDelay, delays[idx]);
+        const y = starts[idx][1] - 0.7;
+        fly += (-1 + Math.sqrt(1 + 2 * GRAVITY * y)) / GRAVITY;
+      });
+      common.tLand = common.TL + maxDelay + fly / n;
+
+      order.forEach((idx) => {
         const d = dice[idx];
         d.value = rollValue();
-        d.yaw = slots[idx].yaw;
-        d.slot = [slots[idx].x, slots[idx].z];
+        d.yaw = randomYaw();
+        d.slot = slots[idx];
         d.qEnd = qMul(qAxis(UP, d.yaw), FACE_UP[d.value]);
-        d.anim = planThrow(d, rank, n, delays[rank]);
+        d.anim = planThrow(d, starts[idx], delays[idx], common);
       });
       rollStart = performance.now();
       kick();
     }
 
     /* =========================================================
-       サイコロの数を変える
+       サイコロの数を変える（新しい並びで全体がふわっと現れる）
        ========================================================= */
     function setCount(n, animate) {
       n = Math.max(MIN_DICE, Math.min(MAX_DICE, n));
       const slots = baseSlots(n);
-      const now = performance.now();
-      // 減らす：最後のものから消える
       while (dice.length > n) dice.pop();
-      dice.forEach((d, i) => {
-        const to = [slots[i][0], HALF, slots[i][1]];
-        if (animate) d.move = { from: d.pos.slice(), to, start: now, dur: 280 };
-        d.slot = slots[i];
-        if (!animate) d.pos = to;
-      });
-      // 増やす：上からふわっと現れる
       while (dice.length < n) {
-        const d = makeDie(slots[dice.length]);
-        if (animate) {
-          d.alpha = 0;
-          d.fade = { start: now, dur: 320 };
-        }
-        dice.push(d);
+        dice.push(animate ? makeDie(slots[dice.length], rollValue(), randomYaw()) : makeDie(slots[dice.length], 1, BASE_YAW));
       }
+      dice.forEach((d, i) => { d.slot = slots[i]; restPose(d); });
       camTarget = fitDistance(n);
-      if (!animate) camDist = camTarget;
+      if (animate) {
+        sceneAlpha = 0;
+        fadeStart = performance.now();
+      } else {
+        camDist = camTarget;
+      }
       countEl.textContent = n;
       try { localStorage.setItem(STORE_COUNT, String(n)); } catch (e) { /* 保存できなくても動く */ }
       hideTotal();
@@ -896,40 +836,31 @@
 
       // カメラの距離をなめらかに合わせる
       if (Math.abs(camTarget - camDist) > 0.002) {
-        camDist += (camTarget - camDist) * (1 - Math.exp(-dt * 7));
+        camDist += (camTarget - camDist) * (1 - Math.exp(-dt * 9));
         busy = true;
       } else camDist = camTarget;
+
+      if (sceneAlpha < 1) {
+        sceneAlpha = Math.min(1, (now - fadeStart) / 320);
+        busy = true;
+      }
 
       const elapsed = (now - rollStart) / 1000;
       let allDone = true;
       for (const d of dice) {
-        if (d.anim) {
-          const t = elapsed - d.anim.delay;
-          const r = d.anim.at(t);
-          d.q = r.q;
-          d.pos = r.pos;
-          for (const e of d.anim.events) {
-            if (!e.done && t >= e.t) {
-              e.done = true;
-              if (t - e.t < 0.2) clack(e.s);
-            }
+        if (!d.anim) continue;
+        const t = elapsed - d.anim.delay;
+        const r = d.anim.at(t);
+        d.q = r.q;
+        d.pos = r.pos;
+        for (const e of d.anim.events) {
+          if (!e.done && t >= e.t) {
+            e.done = true;
+            if (t - e.t < 0.2) clack(e.s);
           }
-          if (r.done) d.anim = null; else allDone = false;
-          busy = true;
         }
-        if (d.move) {
-          const u = Math.min(1, (now - d.move.start) / d.move.dur);
-          d.pos = lerp3(d.move.from, d.move.to, easeOut(u));
-          if (u >= 1) d.move = null;
-          busy = true;
-        }
-        if (d.fade) {
-          const u = Math.min(1, (now - d.fade.start) / d.fade.dur);
-          d.alpha = easeOut(u);
-          d.pos = [d.slot[0], HALF + 0.7 * (1 - easeOut(u)), d.slot[1]];
-          if (u >= 1) { d.fade = null; d.alpha = 1; }
-          busy = true;
-        }
+        if (r.done) d.anim = null; else allDone = false;
+        busy = true;
       }
       if (rolling && allDone) {
         rolling = false;
@@ -955,24 +886,17 @@
     /* =========================================================
        合計の表示
        ========================================================= */
-    const totalEl = document.getElementById('total');
     const totalValueEl = document.getElementById('totalValue');
-    const totalDetailEl = document.getElementById('totalDetail');
     const announceEl = document.getElementById('announce');
-    const hintEl = document.getElementById('hint');
     const countEl = document.getElementById('countValue');
     const minusBtn = document.getElementById('minus');
     const plusBtn = document.getElementById('plus');
-    const soundBtn = document.getElementById('soundBtn');
 
     function showTotal() {
-      // 画面の左から順に並べて表示する
-      const vals = dice.slice().sort((a, b) => a.slot[0] - b.slot[0] || a.slot[1] - b.slot[1]).map((d) => d.value);
-      const sum = vals.reduce((s, v) => s + v, 0);
+      const sum = dice.reduce((s, d) => s + d.value, 0);
       totalValueEl.textContent = sum;
-      totalDetailEl.textContent = vals.length > 1 ? vals.join(vals.length > 5 ? '+' : ' + ') : '';
       totalEl.classList.add('show');
-      announceEl.textContent = '合計 ' + sum + (vals.length > 1 ? '（' + vals.join('、') + '）' : '');
+      announceEl.textContent = '合計 ' + sum;
     }
     function hideTotal() {
       totalEl.classList.remove('show');
@@ -985,15 +909,15 @@
 
     /* =========================================================
        効果音（サイコロが当たるカチッという音をその場で作る）
+       iPhone ではマナーモード（消音スイッチ）のときは鳴らない
        ========================================================= */
-    let soundOn = true;
     let actx = null, noiseBuf = null, master = null;
 
     function ensureAudio() {
-      if (!soundOn) return;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       if (!actx) {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* 対応していなければそのまま */ }
         actx = new AC();
         const len = Math.floor(actx.sampleRate * 0.09);
         noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
@@ -1006,7 +930,7 @@
     }
 
     function clack(strength) {
-      if (!soundOn || !actx || actx.state !== 'running') return;
+      if (!actx || actx.state !== 'running') return;
       const t = actx.currentTime + 0.005;
       const vol = 0.55 * strength;
 
@@ -1036,18 +960,11 @@
       osc.stop(t + 0.06);
     }
 
-    function setSound(on) {
-      soundOn = on;
-      soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      soundBtn.setAttribute('aria-label', on ? '効果音：オン' : '効果音：オフ');
-      try { localStorage.setItem(STORE_SOUND, on ? '1' : '0'); } catch (e) { /* 保存できなくても動く */ }
-      if (on) ensureAudio();
-    }
-
     /* =========================================================
        画面の大きさ
        ========================================================= */
     function resize() {
+      computeUnit();
       const r = stage.getBoundingClientRect();
       W = Math.max(1, r.width);
       H = Math.max(1, r.height);
@@ -1065,10 +982,8 @@
        ========================================================= */
     stage.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary || e.button > 0) return;
-      if (e.target.closest('button')) return;
       roll();
     });
-    soundBtn.addEventListener('click', () => setSound(!soundOn));
     minusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length - 1, true); });
     plusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length + 1, true); });
     document.addEventListener('keydown', (e) => {
@@ -1086,11 +1001,9 @@
       try {
         const saved = parseInt(localStorage.getItem(STORE_COUNT), 10);
         if (saved >= MIN_DICE && saved <= MAX_DICE) n = saved;
-        if (localStorage.getItem(STORE_SOUND) === '0') soundOn = false;
       } catch (e) { /* 保存できなくても動く */ }
-      soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-      soundBtn.setAttribute('aria-label', soundOn ? '効果音：オン' : '効果音：オフ');
 
+      computeUnit();
       const r = stage.getBoundingClientRect();
       W = Math.max(1, r.width);
       H = Math.max(1, r.height);

@@ -4,7 +4,7 @@
 //   直した版は「その次に開いたとき」から使われる。
 // ・電波がなくても、保存したもので普通に動く。
 const PREFIX = 'dice-';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const SHELL = ['./', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
