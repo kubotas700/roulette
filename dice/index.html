@@ -262,9 +262,9 @@
             <path class="glyph" d="M21 13 H33" />
           </svg>
         </button>
-        <div class="count" aria-live="polite">
+        <div class="count" id="count" aria-live="polite">
           <svg viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M20 4 L35 11.5 L20 19 L5 11.5 Z" fill="#ffffff" />
+            <path id="iconTop" d="M20 4 L35 11.5 L20 19 L5 11.5 Z" fill="#ffffff" />
             <path d="M5 11.5 L20 19 L20 37 L5 29.5 Z" fill="#e0e0e0" />
             <path d="M35 11.5 L20 19 L20 37 L35 29.5 Z" fill="#cbcbcb" />
             <ellipse cx="20" cy="11.5" rx="3.8" ry="2.1" fill="#f10000" />
@@ -419,15 +419,18 @@
     /* =========================================================
        公平な乱数（1〜6）
        ========================================================= */
-    function rollValue() {
+    // 0〜k-1 の整数をかたよりなく選ぶ
+    function randInt(k) {
       if (window.crypto && crypto.getRandomValues) {
         const buf = new Uint32Array(1);
-        const limit = 4294967292; // 6の倍数でそろえて偏りをなくす
+        const limit = 4294967296 - (4294967296 % k); // k の倍数でそろえて偏りをなくす
         do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
-        return (buf[0] % 6) + 1;
+        return buf[0] % k;
       }
-      return 1 + Math.floor(Math.random() * 6);
+      return Math.floor(Math.random() * k);
     }
+    function rollValue() { return randInt(6) + 1; }
+    function loadedValue() { return randInt(3) + 4; } // イカサマのサイコロ：4・5・6 のどれか
     // 止まったときは、いつも斜め45度の向き（どの面が手前に来るかだけ変わる）
     function randomYaw() {
       return BASE_YAW + Math.floor(Math.random() * 4) * (Math.PI / 2);
@@ -883,8 +886,10 @@
         params[idx].extra = (zRows.length - 1 - row) * ROW_GAP + rand(0, 0.05);
       });
 
+      // イカサマ中は、どれか1個だけ 4・5・6 のどれかが出る（見た目はほかと同じ）
+      const loaded = cheat ? randInt(dice.length) : -1;
       dice.forEach((d, idx) => {
-        d.value = rollValue();
+        d.value = idx === loaded ? loadedValue() : rollValue();
         d.yaw = randomYaw();
         d.slot = slots[idx];
         d.qEnd = qMul(qAxis(UP, d.yaw), FACE_UP[d.value]);
@@ -1125,6 +1130,14 @@
       roll();
     });
     minusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length - 1, true); });
+    // 「サイコロ × 数」を押すとイカサマのオン／オフ。オンの間は見本のサイコロの1の面を少し暗くする
+    // （開き直すとオフに戻る）
+    let cheat = false;
+    const iconTop = document.getElementById('iconTop');
+    document.getElementById('count').addEventListener('click', () => {
+      cheat = !cheat;
+      iconTop.setAttribute('fill', cheat ? '#d4d4d4' : '#ffffff');
+    });
     plusBtn.addEventListener('click', () => { if (!rolling) setCount(dice.length + 1, true); });
     document.addEventListener('keydown', (e) => {
       if (e.target.closest && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
